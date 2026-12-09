@@ -1,0 +1,23 @@
+# Zależności i artefakty budowania
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+.build/
+**/.build/
+out/
+dist/
+
+# SEKRETY — nigdy nie commituj
+.env
+.env.*
+!.env.example
+
+# Pozostałe
+*.tsbuildinfo
+*.log
+.DS_Store
+.deploy/
+.logs/
+__pycache__/
+*.pyc

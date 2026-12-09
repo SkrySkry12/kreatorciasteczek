@@ -1,0 +1,25 @@
+# Nie kopiuj do obrazu Docker:
+.git
+.deploy
+.logs
+*.log
+.abacus.donotdelete
+.project_instructions.md
+
+# Zależności i artefakty budowania (instalowane/generowane w obrazie)
+nextjs_space/node_modules
+nextjs_space/.next
+nextjs_space/.build
+nextjs_space/out
+nextjs_space/dist
+nextjs_space/yarn.lock
+
+# SEKRETY — nigdy nie trafiają do obrazu. Ustaw je jako zmienne środowiskowe w Coolify.
+nextjs_space/.env
+nextjs_space/.env.*
+!nextjs_space/.env.example
+
+.DS_Store
+**/*.tsbuildinfo
+__pycache__
+*.pyc
