@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Słodki Nadruk — jadalny nadruk na ciasteczkach',
-    short_name: 'Słodki Nadruk',
+    name: 'CiachoKreator — jadalny nadruk na ciasteczkach',
+    short_name: 'CiachoKreator',
     description: 'Ciasteczka i pierniki z jadalnym nadrukiem Twojego projektu — na wesela, urodziny, eventy i promocję marki.',
     start_url: '/',
     display: 'standalone',

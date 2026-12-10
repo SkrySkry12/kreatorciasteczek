@@ -65,6 +65,11 @@ export function CheckoutForm() {
 
       const data = await res.json()
       reset()
+      // Jeśli skonfigurowano płatności online — przekieruj na bramkę Przelewy24.
+      if (data?.redirectUrl) {
+        window.location.href = data.redirectUrl
+        return
+      }
       router.push(`/checkout/potwierdzenie?order=${data?.orderNumber ?? ''}`)
     } catch (err: any) {
       console.error('Order error:', err)
@@ -168,10 +173,11 @@ export function CheckoutForm() {
                 className="w-full gold-gradient border-0 text-white"
               >
                 <CreditCard className="mr-2 h-4 w-4" />
-                Złóż zamówienie
+                Zamawiam i płacę
               </Button>
               <p className="text-center text-xs text-muted-foreground">
-                Płatność Stripe / Przelewy24 — wkrótce. Zamówienie zostanie zapisane.
+                Bezpieczna płatność online przez Przelewy24. Po złożeniu zamówienia
+                nastąpi przekierowanie do płatności.
               </p>
             </div>
           </CardContent>

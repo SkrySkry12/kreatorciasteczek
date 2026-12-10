@@ -1,16 +1,64 @@
+import nodemailer from 'nodemailer'
+
+type SendArgs = {
+  notificationId: string
+  recipientEmail: string
+  subject: string
+  htmlBody: string
+  replyTo?: string
+}
+
+// Transport SMTP — aktywny, gdy ustawiono SMTP_HOST (np. wasny serwer, Resend, Mailgun, Gmail).
+function getSmtpTransport() {
+  const host = process.env.SMTP_HOST
+  if (!host) return null
+  const port = parseInt(process.env.SMTP_PORT || '587', 10)
+  const secure = process.env.SMTP_SECURE === 'true' || port === 465
+  const user = process.env.SMTP_USER
+  const pass = process.env.SMTP_PASSWORD
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    ...(user && pass ? { auth: { user, pass } } : {}),
+  })
+}
+
 export async function sendNotificationEmail({
   notificationId,
   recipientEmail,
   subject,
   htmlBody,
   replyTo,
-}: {
-  notificationId: string
-  recipientEmail: string
-  subject: string
-  htmlBody: string
-  replyTo?: string
-}) {
+}: SendArgs) {
+  // 1) Jeli skonfigurowano SMTP — wylij przez wasny serwer poczty.
+  const transport = getSmtpTransport()
+  if (transport) {
+    try {
+      const fromAddress =
+        process.env.SMTP_FROM || process.env.SMTP_USER || 'noreply@localhost'
+      await transport.sendMail({
+        from: `CiachoKreator <${fromAddress}>`,
+        to: recipientEmail,
+        subject,
+        html: htmlBody,
+        ...(replyTo ? { replyTo } : {}),
+      })
+      return { success: true }
+    } catch (error) {
+      console.error('SMTP send failed:', error)
+      return { success: false }
+    }
+  }
+
+  // 2) Fallback — API powiadomie platformy Abacus (dziaa tylko na platformie Abacus).
+  if (!process.env.ABACUSAI_API_KEY) {
+    console.warn(
+      'Brak konfiguracji SMTP oraz ABACUSAI_API_KEY — e-mail nie zosta wysany.'
+    )
+    return { success: false, skipped: true }
+  }
+
   const appUrl = process.env.NEXTAUTH_URL || ''
   let senderEmail: string | undefined
   try {
@@ -35,7 +83,7 @@ export async function sendNotificationEmail({
         recipient_email: recipientEmail,
         reply_to: replyTo,
         sender_email: senderEmail,
-        sender_alias: 'Słodki Nadruk',
+        sender_alias: 'CiachoKreator',
       }),
     })
     const result = await response.json()

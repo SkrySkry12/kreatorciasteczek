@@ -7,6 +7,19 @@ export function getBucketConfig() {
   }
 }
 
+// Tworzy klienta S3. Obsuguje zarwno AWS S3, jak i magazyny kompatybilne
+// (np. MinIO) przez AWS_ENDPOINT_URL + path-style.
 export function createS3Client() {
-  return new S3Client({})
+  const endpoint = process.env.AWS_ENDPOINT_URL || undefined
+  const region = process.env.AWS_REGION || 'us-east-1'
+  const accessKeyId = process.env.AWS_ACCESS_KEY_ID
+  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY
+
+  return new S3Client({
+    region,
+    ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
+    ...(accessKeyId && secretAccessKey
+      ? { credentials: { accessKeyId, secretAccessKey } }
+      : {}),
+  })
 }

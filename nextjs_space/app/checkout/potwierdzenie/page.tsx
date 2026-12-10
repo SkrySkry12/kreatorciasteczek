@@ -5,7 +5,9 @@ import { FadeIn } from '@/components/ui/animate'
 import { CheckCircle, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
+import { prisma } from '@/lib/prisma'
 
+export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Zamówienie przyjęte' }
 
 export default async function ConfirmationPage({
@@ -14,6 +16,17 @@ export default async function ConfirmationPage({
   searchParams: Promise<{ order?: string }>
 }) {
   const { order } = await searchParams
+
+  let paid = false
+  if (order) {
+    try {
+      const rec = await prisma.order.findUnique({
+        where: { orderNumber: order },
+        select: { paymentStatus: true },
+      })
+      paid = rec?.paymentStatus === 'PAID'
+    } catch {}
+  }
 
   return (
     <div className="min-h-screen">
@@ -26,10 +39,12 @@ export default async function ConfirmationPage({
                 <CheckCircle className="h-8 w-8" />
               </div>
               <h1 className="mt-6 font-display text-2xl font-bold tracking-tight">
-                Zamówienie przyjęte!
+                {paid ? 'Płatność potwierdzona!' : 'Zamówienie przyjęte!'}
               </h1>
               <p className="mt-3 text-muted-foreground">
-                Dziękujemy za złożenie zamówienia. Potwierdzenie zostało wysłane na podany adres email.
+                {paid
+                  ? 'Dziękujemy! Płatność została zaksięgowana, a potwierdzenie wysłaliśmy na Twój adres email.'
+                  : 'Dziękujemy za złożenie zamówienia. Potwierdzenie zostało wysłane na podany adres email.'}
               </p>
               {order && (
                 <div className="mt-4 rounded-lg bg-primary/5 px-4 py-2">
@@ -38,7 +53,9 @@ export default async function ConfirmationPage({
                 </div>
               )}
               <p className="mt-4 text-sm text-muted-foreground">
-                Skontaktujemy się z Tobą w celu potwierdzenia szczegółów i ustalenia płatności.
+                {paid
+                  ? 'Skontaktujemy się z Tobą w celu potwierdzenia szczegółów realizacji i dostawy.'
+                  : 'Skontaktujemy się z Tobą w celu potwierdzenia szczegółów. Jeśli płatność nie została jeszcze zaksięgowana, może to potrwać chwilę.'}
               </p>
               <Link href="/" className="mt-6">
                 <Button variant="outline">

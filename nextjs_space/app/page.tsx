@@ -53,6 +53,7 @@ export default async function HomePage() {
           <Image src={IMAGES.hero} alt="Pierniki z jadalnym nadrukiem" fill className="object-cover" unoptimized priority />
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+        <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-md bg-black/45 px-2 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-sm">Zdjęcia poglądowe</span>
         <div className="relative mx-auto max-w-[1200px] px-4 py-24 md:py-36">
           <FadeIn>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
@@ -112,6 +113,7 @@ export default async function HomePage() {
                     <div className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-primary shadow">
                       <o.icon className="h-5 w-5" />
                     </div>
+                    <span className="pointer-events-none absolute bottom-2 right-2 z-10 rounded-md bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">Zdjęcie poglądowe</span>
                   </div>
                   <CardContent className="p-6">
                     <h3 className="font-display text-xl font-semibold">{o.title}</h3>
@@ -158,6 +160,7 @@ export default async function HomePage() {
             <SlideIn from="left">
               <div className="relative aspect-square overflow-hidden rounded-2xl bg-muted shadow-[var(--shadow-lg)]">
                 <Image src={IMAGES.product} alt="Piernik z nadrukiem — zbliżenie" fill className="object-cover" unoptimized />
+                <span className="pointer-events-none absolute bottom-2 right-2 z-10 rounded-md bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">Zdjęcie poglądowe</span>
               </div>
             </SlideIn>
             <SlideIn from="right">
@@ -194,6 +197,7 @@ export default async function HomePage() {
               <StaggerItem key={src}>
                 <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-muted shadow-[var(--shadow-md)] transition-shadow hover:shadow-[var(--shadow-lg)]">
                   <Image src={src} alt={`Galeria pierników z nadrukiem ${i + 1}`} fill className="object-cover transition-transform duration-slow hover:scale-105" unoptimized />
+                  <span className="pointer-events-none absolute bottom-2 right-2 z-10 rounded-md bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">Zdjęcie poglądowe</span>
                 </div>
               </StaggerItem>
             ))}

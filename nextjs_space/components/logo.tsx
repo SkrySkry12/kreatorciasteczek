@@ -15,16 +15,25 @@ export function LogoMark({ className }: { className?: string }) {
           <stop offset="0" stopColor="#E8A317" />
           <stop offset="1" stopColor="#9C5B1C" />
         </linearGradient>
+        <linearGradient id="snSparkMark" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FFF2CF" />
+          <stop offset="1" stopColor="#FFD36B" />
+        </linearGradient>
       </defs>
       <rect width="64" height="64" rx="16" fill="url(#snGradMark)" />
-      <circle cx="32" cy="33" r="16" fill="#FFF6E4" />
-      <circle cx="25" cy="29" r="1.6" fill="#C98A2E" />
-      <circle cx="39" cy="30" r="1.6" fill="#C98A2E" />
-      <circle cx="28" cy="39" r="1.6" fill="#C98A2E" />
+      {/* ciastko */}
+      <circle cx="29" cy="35" r="16" fill="#FFF6E4" />
+      <circle cx="29" cy="35" r="16" fill="none" stroke="#E7C58A" strokeWidth="1.3" />
+      <circle cx="23" cy="31" r="1.8" fill="#8A5A1E" />
+      <circle cx="34" cy="31" r="1.8" fill="#8A5A1E" />
+      <circle cx="26" cy="40" r="1.8" fill="#8A5A1E" />
+      <circle cx="33" cy="41" r="1.6" fill="#8A5A1E" />
+      {/* iskra kreatora */}
       <path
-        d="M32 22 l2.6 6.4 6.4 2.6 -6.4 2.6 -2.6 6.4 -2.6 -6.4 -6.4 -2.6 6.4 -2.6 z"
-        fill="#B5741A"
+        d="M45 14 l2.6 6.9 6.9 2.6 -6.9 2.6 -2.6 6.9 -2.6 -6.9 -6.9 -2.6 6.9 -2.6 z"
+        fill="url(#snSparkMark)"
       />
+      <circle cx="52" cy="34" r="2" fill="#FFE6A8" />
     </svg>
   )
 }

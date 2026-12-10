@@ -8,6 +8,7 @@ import { getPriceForQuantity, getSettings } from '@/lib/settings'
 import { sendNotificationEmail } from '@/lib/email'
 import { orderSchema } from '@/lib/validation'
 import { escapeHtml, getClientIp, rateLimit, rateLimitResponse } from '@/lib/security'
+import { isP24Configured, registerTransaction } from '@/lib/przelewy24'
 
 function generateOrderNumber(): string {
   const prefix = 'SN'
@@ -119,6 +120,35 @@ export async function POST(request: Request) {
       })
     } catch (emailErr: any) {
       console.error('Owner email error:', emailErr)
+    }
+
+    // Płatność online Przelewy24 — aktywna, gdy ustawiono klucze P24_* w środowisku.
+    if (isP24Configured()) {
+      const origin =
+        (process.env.NEXTAUTH_URL || new URL(request.url).origin).replace(/\/$/, '')
+      const amountGrosze = Math.round(Number(totalPrice) * 100)
+      const payment = await registerTransaction({
+        sessionId: orderNumber,
+        amount: amountGrosze,
+        description: `Zamówienie ${orderNumber} — ${quantity} szt. pierników z nadrukiem`,
+        email: customerEmail,
+        client: customerName,
+        urlReturn: `${origin}/checkout/potwierdzenie?order=${encodeURIComponent(orderNumber)}`,
+        urlStatus: `${origin}/api/payments/p24/status`,
+      })
+      if (payment.ok) {
+        await prisma.order.update({
+          where: { id: order.id },
+          data: { paymentMethod: 'przelewy24', p24Token: payment.token },
+        })
+        return NextResponse.json({
+          orderNumber: order?.orderNumber,
+          id: order?.id,
+          redirectUrl: payment.redirectUrl,
+        })
+      }
+      // Jeśli rejestracja płatności się nie powiodła — zamówienie i tak jest zapisane.
+      console.error('P24 register failed:', payment.error)
     }
 
     return NextResponse.json({ orderNumber: order?.orderNumber, id: order?.id })

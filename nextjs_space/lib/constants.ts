@@ -1,4 +1,4 @@
-export const BRAND_NAME = 'Słodki Nadruk'
+export const BRAND_NAME = 'CiachoKreator'
 export const BRAND_TAGLINE = 'Jadalny nadruk na każdą okazję'
 export const BRAND_SLOGAN = 'Twój nadruk na słodko — na wesela, urodziny i eventy.'
 
@@ -48,7 +48,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   nip: '[NIP — uzupełnij]',
   regon: '',
   legalAddress: '[Adres siedziby — uzupełnij]',
-  contactEmail: 'kontakt@slodkinadruk.pl',
+  contactEmail: 'kontakt@ciachokreator.pl',
   contactPhone: '+48 123 456 789',
   ownerOrderEmail: 'skryskry12@gmail.com',
   deliveryTime: '5–7 dni roboczych',
