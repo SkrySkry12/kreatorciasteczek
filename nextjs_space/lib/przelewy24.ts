@@ -23,11 +23,17 @@ export interface P24Config {
   baseUrl: string
 }
 
+/** Zwraca pustą wartość dla undefined/""/"null" (Coolify zapisuje puste pola jako literał "null"). */
+function clean(v: string | undefined): string {
+  const t = (v || '').trim()
+  return t.toLowerCase() === 'null' ? '' : t
+}
+
 export function getP24Config(): P24Config | null {
-  const merchantId = parseInt(process.env.P24_MERCHANT_ID || '', 10)
-  const posId = parseInt(process.env.P24_POS_ID || process.env.P24_MERCHANT_ID || '', 10)
-  const crc = process.env.P24_CRC || ''
-  const apiKey = process.env.P24_API_KEY || ''
+  const merchantId = parseInt(clean(process.env.P24_MERCHANT_ID), 10)
+  const posId = parseInt(clean(process.env.P24_POS_ID) || clean(process.env.P24_MERCHANT_ID), 10)
+  const crc = clean(process.env.P24_CRC)
+  const apiKey = clean(process.env.P24_API_KEY)
   if (!merchantId || !posId || !crc || !apiKey) return null
   // Domyślnie sandbox — produkcja dopiero po jawnym ustawieniu P24_SANDBOX=false
   const sandbox = (process.env.P24_SANDBOX || 'true').toLowerCase() !== 'false'
