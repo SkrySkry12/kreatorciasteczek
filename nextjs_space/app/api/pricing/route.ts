@@ -1,9 +1,9 @@
 export const dynamic = 'force-dynamic'
 
 import { NextResponse } from 'next/server'
-import { getPricingTiers } from '@/lib/settings'
+import { getMolds, getPricingTiers } from '@/lib/settings'
 
 export async function GET() {
-  const tiers = await getPricingTiers()
-  return NextResponse.json({ tiers })
+  const [tiers, molds] = await Promise.all([getPricingTiers(), getMolds()])
+  return NextResponse.json({ tiers, molds: molds.filter((m) => m.enabled) })
 }

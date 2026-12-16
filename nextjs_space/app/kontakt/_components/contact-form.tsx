@@ -8,10 +8,12 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 import { Send } from 'lucide-react'
+import { TurnstileWidget } from '@/components/turnstile'
 
 export function ContactForm() {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
   const [submitting, setSubmitting] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
 
   const updateField = (field: string, value: string) => {
     setForm((prev) => ({ ...(prev ?? {}), [field]: value }))
@@ -28,7 +30,7 @@ export function ContactForm() {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, captchaToken }),
       })
       if (!res.ok) throw new Error('Błąd wysyłania')
       toast.success('Wiadomość wysłana! Odpowiemy najszybciej jak to możliwe.')
@@ -69,6 +71,7 @@ export function ContactForm() {
             <Label htmlFor="message">Wiadomość *</Label>
             <Textarea id="message" rows={5} required value={form.message} onChange={(e: any) => updateField('message', e.target?.value ?? '')} />
           </div>
+          <TurnstileWidget onToken={setCaptchaToken} />
           <Button type="submit" loading={submitting} className="w-full">
             <Send className="mr-2 h-4 w-4" />
             Wyślij wiadomość

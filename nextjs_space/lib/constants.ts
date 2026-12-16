@@ -20,9 +20,45 @@ export const QUANTITY_OPTIONS = DEFAULT_PRICING.map((o) => ({
 
 export const MIN_QUANTITY = 100
 
-export const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20MB
+export const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB (zgodnie z limitem serwera w lib/security.ts)
 
-export const ACCEPTED_FILE_EXTENSIONS = '.png,.jpg,.jpeg,.pdf,.ai,.svg,.eps'
+// SVG celowo niedozwolone (ryzyko skryptów w pliku XML) — logo wektorowe: AI/EPS/PDF.
+export const ACCEPTED_FILE_EXTENSIONS = '.png,.jpg,.jpeg,.pdf,.ai,.eps'
+
+// --- Foremki tematyczne ---
+// Kształt piernika wybierany w konfiguratorze. Dopłata liczona po stronie
+// serwera z ustawień (klucz "molds" w tabeli Setting, edytowalny w panelu
+// admina); poniżej wartości domyślne (fallback).
+export interface MoldShape {
+  id: string
+  label: string
+  enabled: boolean
+  surcharge: number // dopłata do zamówienia w zł (0 = w cenie)
+}
+
+export const MOLD_SHAPE_IDS = [
+  'kolo',
+  'serce',
+  'choinka',
+  'klucz-francuski',
+  'kolo-zebate',
+  'domek',
+] as const
+
+export type MoldShapeId = (typeof MOLD_SHAPE_IDS)[number]
+
+export const DEFAULT_MOLDS: MoldShape[] = [
+  { id: 'kolo', label: 'Koło (standard)', enabled: true, surcharge: 0 },
+  { id: 'serce', label: 'Serce', enabled: true, surcharge: 30 },
+  { id: 'choinka', label: 'Choinka', enabled: true, surcharge: 30 },
+  { id: 'klucz-francuski', label: 'Klucz francuski (mechanik)', enabled: true, surcharge: 30 },
+  { id: 'kolo-zebate', label: 'Koło zębate', enabled: true, surcharge: 30 },
+  { id: 'domek', label: 'Domek', enabled: true, surcharge: 30 },
+]
+
+export function moldLabel(id: string | null | undefined): string {
+  return DEFAULT_MOLDS.find((m) => m.id === id)?.label ?? 'Koło (standard)'
+}
 
 export const ORDER_STATUSES: Record<string, string> = {
   NEW: 'Nowe',
@@ -53,6 +89,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   ownerOrderEmail: 'skryskry12@gmail.com',
   deliveryTime: '5–7 dni roboczych',
   currency: 'zł',
+  // Foremki tematyczne jako JSON (edytowane w panelu admina → zakładka Foremki).
+  molds: JSON.stringify(DEFAULT_MOLDS),
 }
 
 // Pomocnicze funkcje ceny (synchroniczne, z domyślnych wartości) — fallback.

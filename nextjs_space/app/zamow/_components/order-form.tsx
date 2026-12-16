@@ -7,10 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { QUANTITY_OPTIONS, MAX_FILE_SIZE, ACCEPTED_FILE_EXTENSIONS } from '@/lib/constants'
+import { QUANTITY_OPTIONS, MAX_FILE_SIZE, ACCEPTED_FILE_EXTENSIONS, DEFAULT_MOLDS, type MoldShape } from '@/lib/constants'
 import { useOrderStore } from '@/store/order-store'
 import { toast } from 'sonner'
-import { Upload, Package, FileCheck, AlertCircle } from 'lucide-react'
+import { Upload, Package, FileCheck, AlertCircle, Shapes } from 'lucide-react'
 
 interface Tier {
   quantity: number
@@ -22,6 +22,8 @@ export function OrderForm() {
   const router = useRouter()
   const { setOrderData } = useOrderStore()
   const [tiers, setTiers] = useState<Tier[]>(QUANTITY_OPTIONS as unknown as Tier[])
+  const [molds, setMolds] = useState<MoldShape[]>(DEFAULT_MOLDS.filter((m) => m.enabled))
+  const [moldShape, setMoldShape] = useState('kolo')
   const [quantity, setQuantity] = useState(100)
   const [notes, setNotes] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -40,6 +42,10 @@ export function OrderForm() {
           setTiers(d.tiers)
           setQuantity((q) => (d.tiers.find((t: Tier) => t.quantity === q) ? q : d.tiers[0].quantity))
         }
+        if (Array.isArray(d?.molds) && d.molds.length > 0) {
+          setMolds(d.molds)
+          setMoldShape((m) => (d.molds.find((x: MoldShape) => x.id === m) ? m : d.molds[0].id))
+        }
       })
       .catch(() => {})
     return () => {
@@ -48,7 +54,9 @@ export function OrderForm() {
   }, [])
 
   const current = tiers.find((t) => t.quantity === quantity) ?? tiers[0]
-  const price = current?.price ?? 0
+  const currentMold = molds.find((m) => m.id === moldShape) ?? molds[0]
+  const moldSurcharge = currentMold?.surcharge ?? 0
+  const price = (current?.price ?? 0) + moldSurcharge
   const pricePerUnit = current?.pricePerUnit ?? 0
 
   const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,7 +64,7 @@ export function OrderForm() {
     if (!selected) return
 
     if (selected.size > MAX_FILE_SIZE) {
-      toast.error('Plik jest za duży. Maksymalny rozmiar to 20MB.')
+      toast.error('Plik jest za duży. Maksymalny rozmiar to 10 MB.')
       return
     }
 
@@ -70,7 +78,7 @@ export function OrderForm() {
         body: JSON.stringify({
           fileName: selected.name,
           contentType: selected.type || 'application/octet-stream',
-          isPublic: false,
+          size: selected.size,
         }),
       })
 
@@ -107,6 +115,8 @@ export function OrderForm() {
     setSubmitting(true)
     setOrderData({
       quantity,
+      moldShape,
+      moldSurcharge,
       totalPrice: price,
       logoCloudPath: uploadedPath,
       logoFileName: uploadedName,
@@ -114,7 +124,7 @@ export function OrderForm() {
       notes,
     })
     router.push('/checkout')
-  }, [uploadedPath, quantity, price, uploadedName, file, notes, setOrderData, router])
+  }, [uploadedPath, quantity, moldShape, moldSurcharge, price, uploadedName, file, notes, setOrderData, router])
 
   return (
     <Card className="border-0 shadow-[var(--shadow-md)]">
@@ -145,10 +155,36 @@ export function OrderForm() {
           </Select>
         </div>
 
+        {/* Mold shape */}
+        <div className="space-y-2">
+          <Label htmlFor="moldShape" className="flex items-center gap-1.5">
+            <Shapes className="h-4 w-4 text-primary" />
+            Foremka (kształt piernika)
+          </Label>
+          <Select value={moldShape} onValueChange={setMoldShape}>
+            <SelectTrigger id="moldShape">
+              <SelectValue placeholder="Wybierz foremkę" />
+            </SelectTrigger>
+            <SelectContent>
+              {molds.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.label}{m.surcharge > 0 ? ` — dopłata ${m.surcharge} zł` : ' — w cenie'}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Foremki tematyczne (np. klucz francuski dla mechanika) dopasowują kształt piernika do branży klienta.
+          </p>
+        </div>
+
         {/* Price display */}
         <div className="rounded-lg bg-primary/5 p-4">
           <div className="flex items-baseline justify-between">
-            <span className="text-sm text-muted-foreground">{quantity} szt. × {pricePerUnit.toFixed(2)} zł</span>
+            <span className="text-sm text-muted-foreground">
+              {quantity} szt. × {pricePerUnit.toFixed(2)} zł
+              {moldSurcharge > 0 ? ` + foremka ${moldSurcharge} zł` : ''}
+            </span>
             <span className="font-display text-2xl font-bold text-primary">{price} zł</span>
           </div>
         </div>
@@ -184,14 +220,14 @@ export function OrderForm() {
                 <>
                   <Upload className="h-10 w-10 text-muted-foreground" />
                   <span className="text-sm font-medium">Kliknij lub przeciągnij plik z logo</span>
-                  <span className="text-xs text-muted-foreground">PNG, JPG, PDF, AI, SVG, EPS • max 20MB</span>
+                  <span className="text-xs text-muted-foreground">PNG, JPG, PDF, AI, EPS • max 10 MB</span>
                 </>
               )}
             </label>
           </div>
           <div className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>Najlepsza jakość druku zapewniają pliki wektorowe (AI, SVG, EPS). Pliki rastrowe (PNG, JPG) powinny mieć min. 300 DPI.</span>
+            <span>Najlepsza jakość druku zapewniają pliki wektorowe (AI, EPS, PDF). Pliki rastrowe (PNG, JPG) powinny mieć min. 300 DPI.</span>
           </div>
         </div>
 

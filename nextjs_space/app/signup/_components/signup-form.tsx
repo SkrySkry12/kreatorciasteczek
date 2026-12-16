@@ -9,11 +9,13 @@ import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { UserPlus } from 'lucide-react'
 import Link from 'next/link'
+import { TurnstileWidget } from '@/components/turnstile'
 
 export function SignupForm() {
   const router = useRouter()
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [loading, setLoading] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
 
   const updateField = (field: string, value: string) => {
     setForm((prev) => ({ ...(prev ?? {}), [field]: value }))
@@ -30,7 +32,7 @@ export function SignupForm() {
       const res = await fetch('/api/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, captchaToken }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -69,6 +71,7 @@ export function SignupForm() {
         <Label htmlFor="password">Hasło</Label>
         <Input id="password" type="password" required minLength={8} value={form.password} onChange={(e: any) => updateField('password', e.target?.value ?? '')} />
       </div>
+      <TurnstileWidget onToken={setCaptchaToken} />
       <Button type="submit" loading={loading} className="w-full">
         <UserPlus className="mr-2 h-4 w-4" />
         Załóż konto

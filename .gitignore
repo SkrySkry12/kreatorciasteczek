@@ -8,10 +8,13 @@ node_modules/
 out/
 dist/
 
-# SEKRETY — nigdy nie commituj
+# SEKRETY — nigdy nie commituj (na każdym poziomie katalogów)
 .env
 .env.*
 !.env.example
+**/.env
+**/.env.*
+!**/.env.example
 
 # Pozostałe
 *.tsbuildinfo

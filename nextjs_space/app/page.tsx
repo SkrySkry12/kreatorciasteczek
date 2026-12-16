@@ -16,7 +16,7 @@ import { getPricingTiers } from '@/lib/settings'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 
 const STEPS = [
-  { icon: Upload, title: 'Prześlij projekt', desc: 'Dodaj logo, zdjęcie lub grafikę — PNG, JPG, PDF, AI, SVG lub EPS.' },
+  { icon: Upload, title: 'Prześlij projekt', desc: 'Dodaj logo, zdjęcie lub grafikę — PNG, JPG, PDF, AI lub EPS.' },
   { icon: Printer, title: 'Drukujemy na słodko', desc: 'Twój nadruk trafia na jadalny papier cukrowy w pełnym kolorze.' },
   { icon: Truck, title: 'Odbierasz pierniki', desc: 'Realizacja 5–7 dni roboczych, wysyłka na terenie całej Polski.' },
 ]

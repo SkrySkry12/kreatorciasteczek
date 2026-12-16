@@ -10,12 +10,13 @@ import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ORDER_STATUSES } from '@/lib/constants'
+import { ORDER_STATUSES, DEFAULT_MOLDS, moldLabel, type MoldShape } from '@/lib/constants'
 import { toast } from 'sonner'
 import { signOut } from 'next-auth/react'
 import {
   Package, LogOut, Download, Eye, RefreshCw, BarChart3, Tag, Settings as SettingsIcon,
-  TrendingUp, ShoppingBag, Wallet, Boxes, Plus, Trash2, Save, Mail,
+  TrendingUp, ShoppingBag, Wallet, Boxes, Plus, Trash2, Save, Mail, Shapes, ShieldCheck,
+  AlertTriangle, CheckCircle2,
 } from 'lucide-react'
 import { SafeDate } from '@/components/safe-format'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -31,6 +32,8 @@ interface Order {
   city: string
   postalCode: string
   quantity: number
+  moldShape?: string
+  moldSurcharge?: number
   totalPrice: number
   notes: string | null
   logoFileName: string
@@ -46,6 +49,7 @@ interface Stats {
   ordersLast30: number
   revenueLast30: number
   statusCounts: Record<string, number>
+  moldCounts?: Record<string, { count: number; surcharge: number }>
   contactCount: number
   recent: { id: string; orderNumber: string; customerName: string; totalPrice: number; status: string; createdAt: string }[]
   monthly: { label: string; revenue: number; count: number }[]
@@ -97,6 +101,7 @@ export function AdminDashboard() {
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null)
 
   // --- Stats ---
   const [stats, setStats] = useState<Stats | null>(null)
@@ -111,6 +116,7 @@ export function AdminDashboard() {
   const [settings, setSettings] = useState<Record<string, string>>({})
   const [settingsLoading, setSettingsLoading] = useState(true)
   const [savingSettings, setSavingSettings] = useState(false)
+  const [savingMolds, setSavingMolds] = useState(false)
 
   const fetchOrders = useCallback(async () => {
     setLoading(true)
@@ -211,9 +217,21 @@ export function AdminDashboard() {
     return <Badge variant={variant}>{ORDER_STATUSES[status] ?? status}</Badge>
   }
 
-  const openDetail = (order: Order) => {
+  const openDetail = async (order: Order) => {
     setSelectedOrder(order)
     setDetailOpen(true)
+    setLogoPreviewUrl(null)
+    // Podgląd logo (tylko obrazy rastrowe pokazuje <img>; PDF/AI/EPS
+    // pozostają do pobrania przyciskiem — serwer serwuje je jako załącznik).
+    if (/\.(png|jpe?g)$/i.test(order.logoFileName || '')) {
+      try {
+        const res = await fetch(`/api/orders/${order.id}/logo-url`)
+        if (res.ok) {
+          const { url } = await res.json()
+          setLogoPreviewUrl(url ?? null)
+        }
+      } catch {}
+    }
   }
 
   // --- Pricing handlers ---
@@ -268,6 +286,47 @@ export function AdminDashboard() {
     }
   }
 
+  // --- Foremki (z ustawień, klucz "molds") ---
+  const molds: MoldShape[] = (() => {
+    try {
+      const parsed = settings.molds ? JSON.parse(settings.molds) : null
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return DEFAULT_MOLDS.map((def) => {
+          const saved = parsed.find((m: any) => m?.id === def.id)
+          return saved
+            ? { ...def, enabled: def.id === 'kolo' ? true : saved.enabled !== false, surcharge: def.id === 'kolo' ? 0 : Number(saved.surcharge) || 0 }
+            : def
+        })
+      }
+    } catch {}
+    return DEFAULT_MOLDS
+  })()
+
+  const updateMold = (id: string, patch: Partial<MoldShape>) => {
+    const next = molds.map((m) => (m.id === id ? { ...m, ...patch } : m))
+    setSettings((prev) => ({ ...prev, molds: JSON.stringify(next) }))
+  }
+
+  const saveMolds = async () => {
+    setSavingMolds(true)
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings: { molds: JSON.stringify(molds) } }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error || 'Failed')
+      setSettings(data?.settings ?? settings)
+      toast.success('Foremki zapisane')
+    } catch (err: any) {
+      console.error(err)
+      toast.error(err?.message || 'Nie udało się zapisać foremek.')
+    } finally {
+      setSavingMolds(false)
+    }
+  }
+
   const maxMonthly = Math.max(1, ...(stats?.monthly ?? []).map((m) => m.revenue))
 
   return (
@@ -283,11 +342,13 @@ export function AdminDashboard() {
       </div>
 
       <Tabs defaultValue="stats" className="mt-6">
-        <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:grid-cols-4">
+        <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:grid-cols-3 lg:grid-cols-6">
           <TabsTrigger value="stats"><BarChart3 className="mr-1.5 h-4 w-4" />Statystyki</TabsTrigger>
           <TabsTrigger value="orders"><Package className="mr-1.5 h-4 w-4" />Zamówienia</TabsTrigger>
           <TabsTrigger value="pricing"><Tag className="mr-1.5 h-4 w-4" />Cennik</TabsTrigger>
+          <TabsTrigger value="molds"><Shapes className="mr-1.5 h-4 w-4" />Foremki</TabsTrigger>
           <TabsTrigger value="settings"><SettingsIcon className="mr-1.5 h-4 w-4" />Ustawienia</TabsTrigger>
+          <TabsTrigger value="security"><ShieldCheck className="mr-1.5 h-4 w-4" />Bezpieczeństwo</TabsTrigger>
         </TabsList>
 
         {/* === STATYSTYKI === */}
@@ -406,6 +467,7 @@ export function AdminDashboard() {
                         <TableHead>Nr</TableHead>
                         <TableHead>Klient</TableHead>
                         <TableHead>Ilość</TableHead>
+                        <TableHead>Foremka</TableHead>
                         <TableHead>Kwota</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Data</TableHead>
@@ -421,6 +483,11 @@ export function AdminDashboard() {
                             <div className="text-xs text-muted-foreground">{order?.companyName || order?.customerEmail}</div>
                           </TableCell>
                           <TableCell>{order?.quantity} szt.</TableCell>
+                          <TableCell>
+                            <Badge variant={order?.moldShape && order.moldShape !== 'kolo' ? 'secondary' : 'outline'}>
+                              {moldLabel(order?.moldShape)}
+                            </Badge>
+                          </TableCell>
                           <TableCell className="font-semibold">{order?.totalPrice} zł</TableCell>
                           <TableCell>{statusBadge(order?.status ?? 'NEW')}</TableCell>
                           <TableCell className="text-sm"><SafeDate date={order?.createdAt} options={{ dateStyle: 'short' }} /></TableCell>
@@ -523,6 +590,104 @@ export function AdminDashboard() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* === FOREMKI === */}
+        <TabsContent value="molds" className="mt-6">
+          <Card className="border-0 shadow-[var(--shadow-md)]">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="flex items-center gap-2 font-display"><Shapes className="h-5 w-5 text-primary" />Foremki tematyczne</CardTitle>
+              <Button onClick={saveMolds} disabled={savingMolds} size="sm">
+                <Save className="mr-2 h-4 w-4" />{savingMolds ? 'Zapisywanie…' : 'Zapisz foremki'}
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <p className="mb-4 text-sm text-muted-foreground">
+                Kształty pierników dostępne w konfiguratorze zamówienia. Dopłata doliczana jest do zamówienia
+                po stronie serwera. Wyłączona foremka znika z formularza klienta. Koło (standard) jest zawsze dostępne bez dopłaty.
+              </p>
+              {settingsLoading ? (
+                <div className="flex justify-center py-8"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="hidden grid-cols-[1fr_auto_auto] items-center gap-3 px-1 text-xs font-medium text-muted-foreground sm:grid">
+                    <span>Foremka</span><span>Dopłata (zł)</span><span>Włączona</span>
+                  </div>
+                  {molds.map((m) => (
+                    <div key={m.id} className="grid grid-cols-2 items-center gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_auto_auto]">
+                      <div className="font-medium">
+                        {m.label}
+                        {stats?.moldCounts?.[m.id] && (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            {stats.moldCounts[m.id].count} zam. • dopłaty {fmtPln(stats.moldCounts[m.id].surcharge)} zł
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={1000}
+                          className="w-28"
+                          value={m.surcharge}
+                          disabled={m.id === 'kolo'}
+                          onChange={(e) => updateMold(m.id, { surcharge: Math.max(0, Math.min(1000, Number(e.target.value) || 0)) })}
+                        />
+                        <span className="text-xs text-muted-foreground">zł</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          checked={m.enabled}
+                          disabled={m.id === 'kolo'}
+                          onCheckedChange={(v) => updateMold(m.id, { enabled: v })}
+                        />
+                        <span className="text-xs text-muted-foreground sm:hidden">Włączona</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* === BEZPIECZEŃSTWO === */}
+        <TabsContent value="security" className="mt-6">
+          <Card className="border-0 shadow-[var(--shadow-md)]">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 font-display"><ShieldCheck className="h-5 w-5 text-primary" />Bezpieczeństwo — checklista przed publikacją</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <div className="flex items-start gap-3 rounded-md bg-red-50 p-3 text-red-900 dark:bg-red-950/30 dark:text-red-200">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+                <div>
+                  <p className="font-semibold">Krytyczne: rotacja sekretów po wycieku .env</p>
+                  <p className="mt-1">
+                    Plik .env z sekretami był w publicznym repozytorium. Przed publikacją wymień na nowe:
+                    hasło bazy danych (DATABASE_URL), NEXTAUTH_SECRET / AUTH_SECRET oraz klucz API Abacusa,
+                    usuń .env z historii repo i ustaw repozytorium jako prywatne. Nowe sekrety wpisuj tylko
+                    w panelu Coolify (Environment Variables) — nigdy do repo.
+                  </p>
+                </div>
+              </div>
+              {[
+                ['Captcha Turnstile', 'Ustaw TURNSTILE_SECRET_KEY i NEXT_PUBLIC_TURNSTILE_SITE_KEY w Coolify (Cloudflare → Turnstile). Bez kluczy formularze zamówienia, kontaktu i rejestracji działają bez ochrony antybotowej.'],
+                ['Prywatne repo + Coolify', 'Połącz prywatne repo przez GitHub App Coolify albo deploy key SSH. Gałąź main = produkcja, develop = środowisko testowe (osobna aplikacja i baza w Coolify).'],
+                ['Upload logo', 'SVG jest zablokowane, pliki max 10 MB, zawsze prywatne (podpisane linki tylko dla admina). Sprawdź, czy koszyk S3/MinIO nie jest publiczny.'],
+                ['Konto admina', 'Silne, unikalne hasło; logowanie ma limit 10 nieudanych prób / 15 min. Nie zakładaj kont admina przez publiczną rejestrację — rolę admin nadaj ręcznie w bazie.'],
+                ['Kopie zapasowe', 'Włącz automatyczne backupy bazy PostgreSQL i koszyka z logo w Coolify/hostingu i przetestuj odtworzenie na środowisku testowym.'],
+                ['Aktualizacje', 'Regularnie aktualizuj zależności (Next.js, Prisma) na gałęzi develop i dopiero po teście merguj do main.'],
+              ].map(([title, desc]) => (
+                <div key={title} className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                  <div>
+                    <p className="font-semibold">{title}</p>
+                    <p className="mt-0.5 text-muted-foreground">{desc}</p>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
 
       {/* Order detail dialog */}
@@ -540,6 +705,17 @@ export function AdminDashboard() {
                 <div className="grid grid-cols-2 gap-1"><span className="text-muted-foreground">Telefon:</span><span suppressHydrationWarning>{selectedOrder?.customerPhone}</span></div>
                 <div className="grid grid-cols-2 gap-1"><span className="text-muted-foreground">Adres:</span><span>{selectedOrder?.street}, {selectedOrder?.postalCode} {selectedOrder?.city}</span></div>
                 <div className="grid grid-cols-2 gap-1"><span className="text-muted-foreground">Ilość:</span><span className="font-semibold">{selectedOrder?.quantity} szt.</span></div>
+                <div className="grid grid-cols-2 gap-1">
+                  <span className="text-muted-foreground">Foremka:</span>
+                  <span>{moldLabel(selectedOrder?.moldShape)}{(selectedOrder?.moldSurcharge ?? 0) > 0 ? ` (dopłata ${selectedOrder?.moldSurcharge} zł)` : ''}</span>
+                </div>
+                {logoPreviewUrl && (
+                  <div className="col-span-2 rounded-md border bg-white p-3">
+                    <span className="text-xs font-medium text-muted-foreground">Podgląd logo:</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={logoPreviewUrl} alt="Logo klienta" className="mx-auto mt-2 max-h-48 object-contain" />
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-1"><span className="text-muted-foreground">Kwota:</span><span className="font-semibold text-primary">{selectedOrder?.totalPrice} zł</span></div>
                 <div className="grid grid-cols-2 gap-1">
                   <span className="text-muted-foreground">Plik logo:</span>

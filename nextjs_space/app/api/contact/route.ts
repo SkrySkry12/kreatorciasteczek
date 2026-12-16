@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { sendNotificationEmail } from '@/lib/email'
 import { contactSchema } from '@/lib/validation'
 import { escapeHtml, getClientIp, rateLimit, rateLimitResponse } from '@/lib/security'
+import { verifyCaptcha } from '@/lib/captcha'
 
 export async function POST(request: Request) {
   try {
@@ -20,7 +21,14 @@ export async function POST(request: Request) {
         { status: 400 }
       )
     }
-    const { name, email, subject, message } = parsed.data
+    const { name, email, subject, message, captchaToken } = parsed.data
+
+    if (!(await verifyCaptcha(captchaToken, ip))) {
+      return NextResponse.json(
+        { error: 'Weryfikacja antybotowa nie powiodła się. Spróbuj ponownie.' },
+        { status: 400 }
+      )
+    }
 
     await prisma.contactMessage.create({
       data: { name, email, subject, message },

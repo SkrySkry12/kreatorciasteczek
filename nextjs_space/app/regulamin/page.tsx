@@ -67,7 +67,7 @@ export default async function TermsPage() {
           <section>
             <h2 className="font-display text-xl font-semibold">§ 3. Składanie zamówień</h2>
             <ol className="mt-2 list-decimal space-y-1 pl-6">
-              <li>Klient wybiera ilość pierników i przesyła plik z projektem nadruku (PNG, JPG, PDF, AI, SVG lub EPS).</li>
+              <li>Klient wybiera ilość pierników i przesyła plik z projektem nadruku (PNG, JPG, PDF, AI lub EPS).</li>
               <li>Następnie podaje dane do dostawy i składa zamówienie.</li>
               <li>Po złożeniu zamówienia Klient otrzymuje potwierdzenie na podany adres e-mail.</li>
               <li>Realizacja rozpoczyna się po zatwierdzeniu projektu i (jeśli dotyczy) zaksięgowaniu płatności.</li>

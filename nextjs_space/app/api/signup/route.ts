@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { signupSchema } from '@/lib/validation'
 import { getClientIp, rateLimit, rateLimitResponse } from '@/lib/security'
+import { verifyCaptcha } from '@/lib/captcha'
 
 export async function POST(request: Request) {
   try {
@@ -20,7 +21,15 @@ export async function POST(request: Request) {
         { status: 400 }
       )
     }
-    const { email, password, name } = parsed.data
+    const { password, name, captchaToken } = parsed.data
+    const email = parsed.data.email.trim().toLowerCase()
+
+    if (!(await verifyCaptcha(captchaToken, ip))) {
+      return NextResponse.json(
+        { error: 'Weryfikacja antybotowa nie powiodła się. Spróbuj ponownie.' },
+        { status: 400 }
+      )
+    }
 
     const existing = await prisma.user.findUnique({ where: { email } })
     if (existing) {

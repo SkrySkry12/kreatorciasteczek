@@ -9,7 +9,7 @@ export const metadata = { title: 'FAQ' }
 const FAQ_ITEMS = [
   {
     q: 'Jakie formaty plików akceptujecie?',
-    a: 'Akceptujemy formaty: PNG, JPG, PDF, AI, SVG i EPS. Najlepszą jakość druku zapewniają pliki wektorowe (AI, SVG, EPS). W przypadku plików rastrowych (PNG, JPG) zalecamy rozdzielczość minimum 300 DPI.',
+    a: 'Akceptujemy formaty: PNG, JPG, PDF, AI i EPS. Najlepszą jakość druku zapewniają pliki wektorowe (AI, EPS, PDF). W przypadku plików rastrowych (PNG, JPG) zalecamy rozdzielczość minimum 300 DPI.',
   },
   {
     q: 'Jaka jest minimalna ilość zamówienia?',

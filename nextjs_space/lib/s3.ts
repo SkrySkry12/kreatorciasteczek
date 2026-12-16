@@ -3,47 +3,45 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { createS3Client, getBucketConfig } from './aws-config'
 import { sanitizeFileName } from './security'
 
+// Inline serwujemy tylko bezpieczne obrazy rastrowe. Wszystko inne
+// (PDF/AI/EPS, ewentualne stare SVG) idzie jako załącznik do pobrania,
+// żeby plik klienta nigdy nie wykonał się w przeglądarce admina.
 function shouldServeInline(contentType: string): boolean {
-  return (
-    (contentType.startsWith('image/') && contentType !== 'image/svg+xml') ||
-    contentType.startsWith('video/') ||
-    contentType.startsWith('audio/')
-  )
+  return contentType === 'image/png' || contentType === 'image/jpeg' || contentType === 'image/jpg'
 }
 
+// Upload logo jest ZAWSZE prywatny — klient nie decyduje o widoczności.
+// `size` jest wiązany z podpisem (ContentLength), więc presigned URL
+// przyjmie tylko plik o dokładnie zadeklarowanym rozmiarze.
 export async function generatePresignedUploadUrl(
   fileName: string,
   contentType: string,
-  isPublic = false
+  size: number
 ): Promise<{ uploadUrl: string; cloud_storage_path: string }> {
   const s3 = createS3Client()
   const { bucketName, folderPrefix } = getBucketConfig()
   const safeName = sanitizeFileName(fileName)
-  const cloud_storage_path = isPublic
-    ? `${folderPrefix}public/uploads/${Date.now()}-${safeName}`
-    : `${folderPrefix}uploads/${Date.now()}-${safeName}`
+  const cloud_storage_path = `${folderPrefix}uploads/${Date.now()}-${safeName}`
 
   const command = new PutObjectCommand({
     Bucket: bucketName,
     Key: cloud_storage_path,
     ContentType: contentType,
+    ContentLength: size,
   })
 
-  const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 3600 })
+  const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 900 })
   return { uploadUrl, cloud_storage_path }
 }
 
 export async function initiateMultipartUpload(
   fileName: string,
-  contentType: string,
-  isPublic: boolean
+  contentType: string
 ): Promise<{ uploadId: string; cloud_storage_path: string }> {
   const s3 = createS3Client()
   const { bucketName, folderPrefix } = getBucketConfig()
   const safeName = sanitizeFileName(fileName)
-  const cloud_storage_path = isPublic
-    ? `${folderPrefix}public/uploads/${Date.now()}-${safeName}`
-    : `${folderPrefix}uploads/${Date.now()}-${safeName}`
+  const cloud_storage_path = `${folderPrefix}uploads/${Date.now()}-${safeName}`
 
   const command = new CreateMultipartUploadCommand({
     Bucket: bucketName,
@@ -90,19 +88,11 @@ export async function completeMultipartUpload(
 export async function getFileUrl(
   cloud_storage_path: string,
   contentType: string,
-  isPublic: boolean
+  // Parametr zachowany dla zgodności wywołań, ale ignorowany:
+  // pliki logo zawsze serwujemy przez podpisany, czasowy URL.
+  _isPublic = false
 ): Promise<string> {
   const { bucketName } = getBucketConfig()
-  if (isPublic) {
-    const encodedKey = cloud_storage_path.split('/').map(encodeURIComponent).join('/')
-    const endpoint = process.env.AWS_ENDPOINT_URL
-    if (endpoint) {
-      // Magazyn kompatybilny z S3 (np. MinIO) — adres w stylu path-style
-      return `${endpoint.replace(/\/$/, '')}/${bucketName}/${encodedKey}`
-    }
-    const region = process.env.AWS_REGION || 'us-east-1'
-    return `https://${bucketName}.s3.${region}.amazonaws.com/${encodedKey}`
-  }
   const s3 = createS3Client()
   const command = new GetObjectCommand({
     Bucket: bucketName,

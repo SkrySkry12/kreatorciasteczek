@@ -3,11 +3,12 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/auth'
-import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/constants'
-import { getPriceForQuantity, getSettings } from '@/lib/settings'
+import { BRAND_NAME, BRAND_TAGLINE, moldLabel } from '@/lib/constants'
+import { getEnabledMold, getPriceForQuantity, getSettings } from '@/lib/settings'
 import { sendNotificationEmail } from '@/lib/email'
 import { orderSchema } from '@/lib/validation'
 import { escapeHtml, getClientIp, rateLimit, rateLimitResponse } from '@/lib/security'
+import { verifyCaptcha } from '@/lib/captcha'
 import { isP24Configured, registerTransaction } from '@/lib/przelewy24'
 
 function generateOrderNumber(): string {
@@ -33,15 +34,32 @@ export async function POST(request: Request) {
     }
     const {
       customerName, customerEmail, customerPhone, companyName,
-      street, city, postalCode, quantity, logoCloudPath,
-      logoFileName, logoContentType, notes,
+      street, city, postalCode, quantity, moldShape, logoCloudPath,
+      logoFileName, logoContentType, notes, captchaToken,
     } = parsed.data
+
+    if (!(await verifyCaptcha(captchaToken, ip))) {
+      return NextResponse.json(
+        { error: 'Weryfikacja antybotowa nie powiodła się. Spróbuj ponownie.' },
+        { status: 400 }
+      )
+    }
 
     const pricing = await getPriceForQuantity(Number(quantity))
     if (!pricing) {
       return NextResponse.json({ error: 'Nieprawidłowa ilość.' }, { status: 400 })
     }
-    const totalPrice = pricing.price
+    // Foremka tematyczna: dopłatę liczy serwer z ustawień admina,
+    // klient podaje tylko kształt. Wyłączona foremka = błąd zamówienia.
+    const mold = await getEnabledMold(moldShape)
+    if (!mold) {
+      return NextResponse.json(
+        { error: 'Wybrana foremka jest niedostępna. Wybierz inną.' },
+        { status: 400 }
+      )
+    }
+    const moldSurcharge = mold.surcharge
+    const totalPrice = pricing.price + moldSurcharge
     const pricePerUnit = pricing.pricePerUnit
     const settings = await getSettings()
     const orderNumber = generateOrderNumber()
@@ -57,6 +75,8 @@ export async function POST(request: Request) {
         city,
         postalCode,
         quantity,
+        moldShape: mold.id,
+        moldSurcharge,
         pricePerUnit,
         totalPrice,
         notes: notes || null,
@@ -80,6 +100,7 @@ export async function POST(request: Request) {
             <div style="background:#fdf6e3;padding:20px;border-radius:8px;margin:16px 0">
               <p><strong>Nr zamówienia:</strong> ${orderNumber}</p>
               <p><strong>Ilość:</strong> ${quantity} szt. pierników z nadrukiem</p>
+            <p><strong>Foremka:</strong> ${escapeHtml(moldLabel(mold.id))}${moldSurcharge > 0 ? ` (dopłata ${moldSurcharge} zł)` : ''}</p>
               <p><strong>Kwota:</strong> ${totalPrice} zł netto</p>
               <p><strong>Adres dostawy:</strong> ${escapeHtml(street)}, ${escapeHtml(postalCode)} ${escapeHtml(city)}</p>
               ${notes ? `<p><strong>Uwagi:</strong> ${escapeHtml(notes)}</p>` : ''}
@@ -109,6 +130,7 @@ export async function POST(request: Request) {
               <p><strong>Email:</strong> ${escapeHtml(customerEmail)}</p>
               <p><strong>Telefon:</strong> ${escapeHtml(customerPhone)}</p>
               <p><strong>Ilość:</strong> ${quantity} szt.</p>
+              <p><strong>Foremka:</strong> ${escapeHtml(moldLabel(mold.id))}${moldSurcharge > 0 ? ` (dopłata ${moldSurcharge} zł)` : ''}</p>
               <p><strong>Kwota:</strong> ${totalPrice} zł netto</p>
               <p><strong>Adres:</strong> ${escapeHtml(street)}, ${escapeHtml(postalCode)} ${escapeHtml(city)}</p>
               <p><strong>Logo:</strong> ${escapeHtml(logoFileName)}</p>
@@ -184,6 +206,8 @@ export async function GET(request: NextRequest) {
         city: true,
         postalCode: true,
         quantity: true,
+        moldShape: true,
+        moldSurcharge: true,
         totalPrice: true,
         notes: true,
         logoFileName: true,

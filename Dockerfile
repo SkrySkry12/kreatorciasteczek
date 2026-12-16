@@ -8,7 +8,9 @@ FROM node:22-alpine AS deps
 WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl
 COPY nextjs_space/package.json ./package.json
-RUN yarn install
+COPY nextjs_space/yarn.lock ./yarn.lock
+# Zamrożone wersje zależności — build nie pobierze innych wersji niż w lockfile.
+RUN yarn install --frozen-lockfile
 
 # ---------- 2. Budowanie ----------
 FROM node:22-alpine AS builder
@@ -31,13 +33,19 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/next.config.js ./next.config.js
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/tsconfig.json ./tsconfig.json
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/.next ./.next
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/package.json ./package.json
+COPY --from=builder --chown=node:node /app/next.config.js ./next.config.js
+COPY --from=builder --chown=node:node /app/prisma ./prisma
+COPY --from=builder --chown=node:node /app/tsconfig.json ./tsconfig.json
 EXPOSE 3000
+# Aplikacja działa jako nieuprzywilejowany użytkownik node (nie root).
+USER node
 # Przed startem zastosuj migracje bazy danych, a następnie uruchom serwer.
-CMD ["sh", "-c", "yarn prisma migrate deploy 2>/dev/null || yarn prisma db push --skip-generate; yarn start"]
+# CELOWO bez `prisma db push` — w produkcji schemat zmieniają tylko migracje
+# z prisma/migrations (db push mógłby po cichu zmienić/usunąć dane).
+# UWAGA: repo nie miało wcześniej katalogu migrations — przed pierwszym
+# wdrożeniem na istniejącą bazę trzeba oznaczyć baseline (patrz README).
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/next start"]

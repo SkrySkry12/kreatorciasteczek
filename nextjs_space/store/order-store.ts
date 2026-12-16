@@ -4,6 +4,8 @@ import { create } from 'zustand'
 
 interface OrderData {
   quantity: number
+  moldShape: string
+  moldSurcharge: number
   totalPrice: number
   logoCloudPath: string
   logoFileName: string
@@ -18,6 +20,8 @@ interface OrderStore extends OrderData {
 
 const initialState: OrderData = {
   quantity: 100,
+  moldShape: 'kolo',
+  moldSurcharge: 0,
   totalPrice: 149,
   logoCloudPath: '',
   logoFileName: '',

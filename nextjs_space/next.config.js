@@ -8,13 +8,46 @@ const nextConfig = {
   productionBrowserSourceMaps: false,
   outputFileTracingRoot: process.env.NEXT_OUTPUT_MODE ? path.join(__dirname, '../') : '/',
   typescript: {
-    ignoreBuildErrors: true,
+    // Błędy typów mają zatrzymywać build — nie ignorujemy ich.
+    ignoreBuildErrors: false,
   },
   images: { unoptimized: true },
   // Dev chunk URLs are not content-hashed, so a cached copy outlives an edit.
   async headers() {
-    if (process.env.NODE_ENV !== 'development') return [];
-    return [{ source: '/_next/static/:path*', headers: [{ key: 'Cache-Control', value: 'no-store, must-revalidate' }] }];
+    if (process.env.NODE_ENV === 'development') {
+      return [{ source: '/_next/static/:path*', headers: [{ key: 'Cache-Control', value: 'no-store, must-revalidate' }] }];
+    }
+    // Nagłówki bezpieczeństwa (produkcja). CSP dopuszcza: własną domenę,
+    // widget Turnstile (challenges.cloudflare.com) i przekierowanie
+    // formularza płatności Przelewy24. UWAGA: CSP wymaga przetestowania
+    // na środowisku testowym (develop) przed produkcją — Next wstrzykuje
+    // inline scripty, stąd 'unsafe-inline' w script-src.
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data:",
+      "connect-src 'self' https://challenges.cloudflare.com https:",
+      "frame-src https://challenges.cloudflare.com",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self' https://*.przelewy24.pl",
+      "object-src 'none'",
+    ].join('; ');
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: csp },
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(self)' },
+        ],
+      },
+    ];
   },
   // Next 16 BLOCKS unlisted origins on /_next/* and /__nextjs* in dev — including the /_next/hmr
   // WEBSOCKET upgrade, and Turbopack gates client module wiring on that socket, so a blocked origin

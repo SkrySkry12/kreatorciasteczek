@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/auth'
-import { getSettings } from '@/lib/settings'
+import { getSettings, parseMolds } from '@/lib/settings'
 import { DEFAULT_SETTINGS } from '@/lib/constants'
 
 async function isAdmin() {
@@ -26,7 +26,10 @@ export async function PUT(request: NextRequest) {
 
     for (const key of allowed) {
       if (!(key in incoming)) continue
-      const value = String(incoming[key] ?? '')
+      let value = String(incoming[key] ?? '')
+      // Foremki: zapisujemy tylko znormalizowaną listę znanych kształtów
+      // (parseMolds odrzuca obce id i przycina dopłaty do 0–1000 zł).
+      if (key === 'molds') value = JSON.stringify(parseMolds(value))
       await prisma.setting.upsert({
         where: { key },
         update: { value },

@@ -32,6 +32,8 @@ model Order {
   city            String
   postalCode      String
   quantity        Int
+  moldShape       String   @default("kolo")
+  moldSurcharge   Float    @default(0)
   pricePerUnit    Float
   totalPrice      Float
   notes           String?

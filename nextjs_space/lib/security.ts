@@ -15,10 +15,22 @@ export function escapeHtml(input: unknown): string {
 }
 
 // --- Pobranie adresu IP klienta ---
+// UWAGA: nagłówkom X-Forwarded-For / X-Real-IP ufamy TYLKO dlatego, że
+// aplikacja stoi za reverse proxy Coolify (Traefik), które je ustawia/nadpisuje.
+// Pierwszy element XFF może pochodzić od klienta (podrabialny), dlatego
+// preferujemy X-Real-IP ustawiane przez proxy, a z XFF bierzemy OSTATNI
+// element (dopisany przez najbliższe proxy), nie pierwszy.
+// Jeśli aplikacja kiedykolwiek stanie bez zaufanego proxy, ten mechanizm
+// trzeba zastąpić adresem z połączenia TCP.
 export function getClientIp(request: Request): string {
+  const realIp = request.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp
   const xff = request.headers.get('x-forwarded-for')
-  if (xff) return xff.split(',')[0]?.trim() || 'unknown'
-  return request.headers.get('x-real-ip') || 'unknown'
+  if (xff) {
+    const parts = xff.split(',').map((p) => p.trim()).filter(Boolean)
+    if (parts.length > 0) return parts[parts.length - 1]
+  }
+  return 'unknown'
 }
 
 // --- Limitowanie zapytań (rate limiting) w pamięci procesu ---
@@ -46,6 +58,32 @@ export function rateLimit(
   return { ok: true, retryAfterSec: 0 }
 }
 
+// Sprawdzenie limitu BEZ naliczania próby (np. przed logowaniem —
+// naliczamy dopiero nieudane próby przez rateLimitHit).
+export function rateLimitCheck(
+  key: string,
+  limit: number
+): { ok: boolean; retryAfterSec: number } {
+  const now = Date.now()
+  const entry = buckets.get(key)
+  if (!entry || entry.resetAt <= now) return { ok: true, retryAfterSec: 0 }
+  if (entry.count >= limit) {
+    return { ok: false, retryAfterSec: Math.ceil((entry.resetAt - now) / 1000) }
+  }
+  return { ok: true, retryAfterSec: 0 }
+}
+
+// Naliczenie jednej próby (np. nieudanego logowania).
+export function rateLimitHit(key: string, windowMs: number): void {
+  const now = Date.now()
+  const entry = buckets.get(key)
+  if (!entry || entry.resetAt <= now) {
+    buckets.set(key, { count: 1, resetAt: now + windowMs })
+    return
+  }
+  entry.count += 1
+}
+
 // Okresowe czyszczenie wygasłych wpisów, aby mapa nie rosła w nieskończoność.
 const cleanup = setInterval(() => {
   const now = Date.now()
@@ -63,17 +101,27 @@ export function rateLimitResponse(retryAfterSec: number) {
 }
 
 // --- Walidacja przesyłanych plików (logo) ---
-export const ALLOWED_UPLOAD_EXTENSIONS = ['png', 'jpg', 'jpeg', 'pdf', 'ai', 'svg', 'eps']
+// SVG celowo NIE jest dozwolone: to format XML, który może zawierać skrypty
+// (ryzyko stored XSS przy podglądzie/pobraniu). Logo wektorowe przyjmujemy
+// jako AI/EPS/PDF.
+export const MAX_UPLOAD_SIZE = 10 * 1024 * 1024 // 10 MB
 
-export const ALLOWED_UPLOAD_MIME = [
-  'image/png',
-  'image/jpeg',
-  'image/jpg',
-  'application/pdf',
-  'image/svg+xml',
-  'application/postscript', // ai, eps
-  'application/illustrator',
-]
+export const ALLOWED_UPLOAD_EXTENSIONS = ['png', 'jpg', 'jpeg', 'pdf', 'ai', 'eps']
+
+// Dozwolone typy MIME per rozszerzenie — rozszerzenie i MIME muszą się zgadzać.
+export const ALLOWED_UPLOAD_MIME_BY_EXT: Record<string, string[]> = {
+  png: ['image/png'],
+  jpg: ['image/jpeg', 'image/jpg'],
+  jpeg: ['image/jpeg', 'image/jpg'],
+  pdf: ['application/pdf', 'application/octet-stream'],
+  ai: [
+    'application/pdf',
+    'application/illustrator',
+    'application/postscript',
+    'application/octet-stream',
+  ],
+  eps: ['application/postscript', 'application/eps', 'application/octet-stream'],
+}
 
 export function getFileExtension(fileName: string): string {
   const idx = fileName.lastIndexOf('.')
@@ -92,11 +140,21 @@ export function sanitizeFileName(fileName: string): string {
 
 export function isAllowedUpload(fileName: string, contentType: string): boolean {
   const ext = getFileExtension(fileName)
-  if (!ALLOWED_UPLOAD_EXTENSIONS.includes(ext)) return false
+  const allowedMime = ALLOWED_UPLOAD_MIME_BY_EXT[ext]
+  if (!allowedMime) return false
   const ct = (contentType || '').toLowerCase().split(';')[0].trim()
-  if (!ct) return true
-  if (ALLOWED_UPLOAD_MIME.includes(ct)) return true
-  // AI/EPS/PDF bywają wysyłane jako octet-stream — dopuszczamy tylko dla nich.
-  if (ct === 'application/octet-stream' && ['ai', 'eps', 'pdf'].includes(ext)) return true
-  return false
+  // Brak MIME = odrzucamy (wcześniej przepuszczaliśmy — niespójne pary
+  // rozszerzenie/MIME to klasyczny sposób obejścia walidacji).
+  if (!ct) return false
+  return allowedMime.includes(ct)
+}
+
+// Ścieżka logo w storage musi pochodzić z naszego uploadu: segment
+// "uploads/<plik>", bez "..", bez ścieżek publicznych i bez wiodącego "/".
+// Dopuszczamy opcjonalny prefiks folderu (AWS_FOLDER_PREFIX) przed "uploads/".
+export function isValidLogoCloudPath(path: string): boolean {
+  if (!path || path.length > 500) return false
+  if (path.startsWith('/') || path.includes('..') || path.includes('\\')) return false
+  if (path.includes('public/')) return false
+  return /(^|\/)uploads\/[A-Za-z0-9._-]+$/.test(path)
 }

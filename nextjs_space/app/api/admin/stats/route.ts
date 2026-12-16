@@ -19,7 +19,7 @@ export async function GET() {
     const d30 = new Date(now.getTime() - 30 * 86400000)
     const d180 = new Date(now.getFullYear(), now.getMonth() - 5, 1)
 
-    const [totalOrders, agg, statusGroups, ordersLast30, revenue30Agg, contactCount, recent, monthlyRows] =
+    const [totalOrders, agg, statusGroups, ordersLast30, revenue30Agg, contactCount, recent, monthlyRows, moldGroups] =
       await Promise.all([
         prisma.order.count(),
         prisma.order.aggregate({ _sum: { totalPrice: true, quantity: true } }),
@@ -36,6 +36,7 @@ export async function GET() {
           where: { createdAt: { gte: d180 } },
           select: { createdAt: true, totalPrice: true },
         }),
+        prisma.order.groupBy({ by: ['moldShape'], _count: { _all: true }, _sum: { moldSurcharge: true } }),
       ])
 
     const statusCounts: Record<string, number> = { NEW: 0, IN_PROGRESS: 0, SHIPPED: 0 }
@@ -58,6 +59,14 @@ export async function GET() {
       }
     }
 
+    const moldCounts: Record<string, { count: number; surcharge: number }> = {}
+    for (const g of moldGroups) {
+      moldCounts[g.moldShape] = {
+        count: (g as any)?._count?._all ?? 0,
+        surcharge: (g as any)?._sum?.moldSurcharge ?? 0,
+      }
+    }
+
     const totalRevenue = agg?._sum?.totalPrice ?? 0
     const totalQuantity = agg?._sum?.quantity ?? 0
     const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0
@@ -70,6 +79,7 @@ export async function GET() {
       ordersLast30,
       revenueLast30: revenue30Agg?._sum?.totalPrice ?? 0,
       statusCounts,
+      moldCounts,
       contactCount,
       recent,
       monthly: buckets.map(({ label, revenue, count }) => ({ label, revenue, count })),

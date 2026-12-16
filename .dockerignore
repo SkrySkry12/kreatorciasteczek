@@ -12,7 +12,7 @@ nextjs_space/.next
 nextjs_space/.build
 nextjs_space/out
 nextjs_space/dist
-nextjs_space/yarn.lock
+# yarn.lock MUSI trafiać do obrazu (yarn install --frozen-lockfile)
 
 # SEKRETY — nigdy nie trafiają do obrazu. Ustaw je jako zmienne środowiskowe w Coolify.
 nextjs_space/.env

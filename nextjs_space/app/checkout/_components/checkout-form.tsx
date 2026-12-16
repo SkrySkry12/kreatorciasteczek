@@ -8,13 +8,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useOrderStore } from '@/store/order-store'
 import { toast } from 'sonner'
-import { CreditCard, Truck, FileCheck, Package } from 'lucide-react'
+import { CreditCard, Truck, FileCheck, Package, Shapes } from 'lucide-react'
+import { TurnstileWidget } from '@/components/turnstile'
+import { moldLabel } from '@/lib/constants'
 
 export function CheckoutForm() {
   const router = useRouter()
-  const { quantity, totalPrice, logoCloudPath, logoFileName, logoContentType, notes, reset } =
+  const { quantity, moldShape, moldSurcharge, totalPrice, logoCloudPath, logoFileName, logoContentType, notes, reset } =
     useOrderStore()
   const [submitting, setSubmitting] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
   const [form, setForm] = useState({
     customerName: '',
     customerEmail: '',
@@ -50,6 +53,8 @@ export function CheckoutForm() {
         body: JSON.stringify({
           ...form,
           quantity,
+          moldShape,
+          captchaToken,
           totalPrice,
           logoCloudPath,
           logoFileName,
@@ -146,6 +151,12 @@ export function CheckoutForm() {
                 <span className="text-muted-foreground">Pierniki z nadrukiem</span>
                 <span className="font-medium">{quantity} szt.</span>
               </div>
+              <div className="flex justify-between">
+                <span className="flex items-center gap-1.5 text-muted-foreground"><Shapes className="h-4 w-4" />Foremka</span>
+                <span className="font-medium">
+                  {moldLabel(moldShape)}{moldSurcharge > 0 ? ` (+${moldSurcharge} zł)` : ''}
+                </span>
+              </div>
               <div className="flex items-center gap-2 text-muted-foreground">
                 <FileCheck className="h-4 w-4 text-green-600" />
                 <span className="truncate text-xs">{logoFileName}</span>
@@ -166,6 +177,7 @@ export function CheckoutForm() {
             </div>
 
             <div className="space-y-2 pt-2">
+              <TurnstileWidget onToken={setCaptchaToken} />
               <Button
                 type="submit"
                 loading={submitting}
