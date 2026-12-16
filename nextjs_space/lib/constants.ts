@@ -38,22 +38,37 @@ export interface MoldShape {
 
 export const MOLD_SHAPE_IDS = [
   'kolo',
+  'kwadrat',
+  'prostokat',
+  'owal',
   'serce',
+  'gwiazda',
+  'szesciokat',
   'choinka',
   'klucz-francuski',
   'kolo-zebate',
   'domek',
+  'nozyczki',
 ] as const
 
 export type MoldShapeId = (typeof MOLD_SHAPE_IDS)[number]
 
+// Koło = standard (0 zł). Pozostałe kształty są tematyczne (domyślnie +30 zł).
+export const THEMATIC_MOLD_SURCHARGE = 30
+
 export const DEFAULT_MOLDS: MoldShape[] = [
   { id: 'kolo', label: 'Koło (standard)', enabled: true, surcharge: 0 },
-  { id: 'serce', label: 'Serce', enabled: true, surcharge: 30 },
-  { id: 'choinka', label: 'Choinka', enabled: true, surcharge: 30 },
-  { id: 'klucz-francuski', label: 'Klucz francuski (mechanik)', enabled: true, surcharge: 30 },
-  { id: 'kolo-zebate', label: 'Koło zębate', enabled: true, surcharge: 30 },
-  { id: 'domek', label: 'Domek', enabled: true, surcharge: 30 },
+  { id: 'kwadrat', label: 'Kwadrat', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
+  { id: 'prostokat', label: 'Prostokąt', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
+  { id: 'owal', label: 'Owal', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
+  { id: 'serce', label: 'Serce', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
+  { id: 'gwiazda', label: 'Gwiazda', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
+  { id: 'szesciokat', label: 'Sześciokąt', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
+  { id: 'choinka', label: 'Choinka', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
+  { id: 'klucz-francuski', label: 'Klucz francuski (mechanik)', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
+  { id: 'kolo-zebate', label: 'Koło zębate', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
+  { id: 'domek', label: 'Domek', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
+  { id: 'nozyczki', label: 'Nożyczki', enabled: true, surcharge: THEMATIC_MOLD_SURCHARGE },
 ]
 
 export function moldLabel(id: string | null | undefined): string {

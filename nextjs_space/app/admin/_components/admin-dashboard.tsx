@@ -34,6 +34,8 @@ interface Order {
   quantity: number
   moldShape?: string
   moldSurcharge?: number
+  stickerColor?: string | null
+  previewCloudPath?: string | null
   totalPrice: number
   notes: string | null
   logoFileName: string
@@ -102,6 +104,7 @@ export function AdminDashboard() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null)
+  const [cookiePreviewUrl, setCookiePreviewUrl] = useState<string | null>(null)
 
   // --- Stats ---
   const [stats, setStats] = useState<Stats | null>(null)
@@ -221,6 +224,17 @@ export function AdminDashboard() {
     setSelectedOrder(order)
     setDetailOpen(true)
     setLogoPreviewUrl(null)
+    setCookiePreviewUrl(null)
+    // Podgląd piernika z kreatora 3D (PNG wygenerowany w przeglądarce klienta).
+    if (order.previewCloudPath) {
+      try {
+        const res = await fetch(`/api/orders/${order.id}/logo-url?file=preview`)
+        if (res.ok) {
+          const { url } = await res.json()
+          setCookiePreviewUrl(url ?? null)
+        }
+      } catch {}
+    }
     // Podgląd logo (tylko obrazy rastrowe pokazuje <img>; PDF/AI/EPS
     // pozostają do pobrania przyciskiem — serwer serwuje je jako załącznik).
     if (/\.(png|jpe?g)$/i.test(order.logoFileName || '')) {
@@ -709,6 +723,13 @@ export function AdminDashboard() {
                   <span className="text-muted-foreground">Foremka:</span>
                   <span>{moldLabel(selectedOrder?.moldShape)}{(selectedOrder?.moldSurcharge ?? 0) > 0 ? ` (dopłata ${selectedOrder?.moldSurcharge} zł)` : ''}</span>
                 </div>
+                {cookiePreviewUrl && (
+                  <div className="col-span-2 rounded-md border bg-white p-3">
+                    <span className="text-xs font-medium text-muted-foreground">Podgląd piernika z kreatora 3D:</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={cookiePreviewUrl} alt="Podgląd piernika" className="mx-auto mt-2 max-h-56 object-contain" />
+                  </div>
+                )}
                 {logoPreviewUrl && (
                   <div className="col-span-2 rounded-md border bg-white p-3">
                     <span className="text-xs font-medium text-muted-foreground">Podgląd logo:</span>

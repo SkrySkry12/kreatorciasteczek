@@ -25,6 +25,7 @@ export async function SiteFooter() {
           <div>
             <h4 className="mb-3 font-display font-semibold">Nawigacja</h4>
             <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+              <Link href="/kreator" className="transition-colors hover:text-primary">Kreator 3D</Link>
               <Link href="/zamow" className="transition-colors hover:text-primary">Zamów</Link>
               <Link href="/faq" className="transition-colors hover:text-primary">FAQ</Link>
               <Link href="/kontakt" className="transition-colors hover:text-primary">Kontakt</Link>

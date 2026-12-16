@@ -158,3 +158,25 @@ export function isValidLogoCloudPath(path: string): boolean {
   if (path.includes('public/')) return false
   return /(^|\/)uploads\/[A-Za-z0-9._-]+$/.test(path)
 }
+
+// --- Kreator 3D: upload wyłącznie obrazów rastrowych ---
+// Logo do kreatora musi być PNG/JPG (potrzebne do tekstury 3D i usuwania tła);
+// podgląd generowany w przeglądarce jest zawsze PNG. Brak SVG/PDF/AI/EPS.
+export const KREATOR_LOGO_MIME_BY_EXT: Record<string, string[]> = {
+  png: ['image/png'],
+  jpg: ['image/jpeg', 'image/jpg'],
+  jpeg: ['image/jpeg', 'image/jpg'],
+}
+
+export function isAllowedKreatorUpload(
+  fileName: string,
+  contentType: string,
+  kind: 'logo' | 'preview'
+): boolean {
+  const ext = getFileExtension(fileName)
+  const ct = (contentType || '').toLowerCase().split(';')[0].trim()
+  if (!ct) return false
+  if (kind === 'preview') return ext === 'png' && ct === 'image/png'
+  const allowed = KREATOR_LOGO_MIME_BY_EXT[ext]
+  return Boolean(allowed && allowed.includes(ct))
+}

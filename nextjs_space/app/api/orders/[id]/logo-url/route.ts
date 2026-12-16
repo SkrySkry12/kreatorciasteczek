@@ -15,22 +15,30 @@ export async function GET(
   }
 
   const { id } = await params
+  // ?file=preview → podpisany URL do podglądu PNG z kreatora 3D (jeśli istnieje).
+  const wantPreview = new URL(request.url).searchParams.get('file') === 'preview'
 
   try {
     const order = await prisma.order.findUnique({
       where: { id },
-      select: { logoCloudPath: true, logoIsPublic: true, logoContentType: true },
+      select: { logoCloudPath: true, logoIsPublic: true, logoContentType: true, previewCloudPath: true },
     })
 
     if (!order) {
       return NextResponse.json({ error: 'Nie znaleziono' }, { status: 404 })
     }
 
-    const url = await getFileUrl(
-      order.logoCloudPath,
-      order.logoContentType || 'application/octet-stream',
-      order.logoIsPublic
-    )
+    if (wantPreview && !order.previewCloudPath) {
+      return NextResponse.json({ error: 'Brak podglądu' }, { status: 404 })
+    }
+
+    const url = wantPreview && order.previewCloudPath
+      ? await getFileUrl(order.previewCloudPath, 'image/png', false)
+      : await getFileUrl(
+          order.logoCloudPath,
+          order.logoContentType || 'application/octet-stream',
+          order.logoIsPublic
+        )
 
     return NextResponse.json({ url })
   } catch (error: any) {

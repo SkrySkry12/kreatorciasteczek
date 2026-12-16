@@ -60,3 +60,56 @@ export const presignedSchema = z.object({
   // żeby starszy klient nie wywalał walidacji.
   isPublic: z.boolean().optional(),
 })
+
+// --- Kreator 3D ---
+
+// Upload z kreatora: tylko obrazy rastrowe PNG/JPG (logo) oraz PNG (podgląd
+// wygenerowany w przeglądarce). Rozszerzenie i MIME muszą się zgadzać —
+// sprawdzane dodatkowo w isAllowedKreatorUpload (lib/security.ts).
+export const kreatorUploadSchema = z.object({
+  kind: z.enum(['logo', 'preview']).default('logo'),
+  fileName: z.string().min(1).max(200),
+  contentType: z.string().min(1).max(200),
+  size: z
+    .number()
+    .int()
+    .positive('Nieprawidłowy rozmiar pliku.')
+    .max(MAX_UPLOAD_SIZE, 'Plik jest za duży. Maksymalny rozmiar to 10 MB.'),
+})
+
+export const STICKER_COLOR_IDS_SCHEMA = z.enum(['white', 'black', 'cream'])
+
+// Zamówienie z kreatora 3D. Cena, dopłata i kształt są weryfikowane/liczone
+// po stronie serwera — klient przesyła tylko wybory (ilość, kształt, kolor).
+export const kreatorOrderSchema = z.object({
+  customerName: z.string().trim().min(1, 'Imię i nazwisko są wymagane.').max(120),
+  customerEmail: z.string().trim().email('Nieprawidłowy adres email.').max(200),
+  customerPhone: z.string().trim().min(1, 'Telefon jest wymagany.').max(40),
+  companyName: z.string().trim().max(160).optional().nullable(),
+  street: z.string().trim().min(1, 'Adres jest wymagany.').max(200),
+  city: z.string().trim().min(1, 'Miasto jest wymagane.').max(120),
+  postalCode: z.string().trim().min(1, 'Kod pocztowy jest wymagany.').max(20),
+  quantity: z.coerce.number().int().positive('Nieprawidłowa ilość.'),
+  shape: z.enum(MOLD_SHAPE_IDS, { message: 'Nieprawidłowy kształt piernika.' }),
+  stickerColor: STICKER_COLOR_IDS_SCHEMA.default('white'),
+  logoCloudPath: z
+    .string()
+    .min(1, 'Prześlij logo.')
+    .max(500)
+    .refine(isValidLogoCloudPath, 'Nieprawidłowy plik logo. Prześlij logo ponownie.'),
+  logoFileName: z.string().min(1).max(200),
+  logoContentType: z.string().max(200).optional().nullable(),
+  previewCloudPath: z
+    .string()
+    .max(500)
+    .refine((v) => v === '' || isValidLogoCloudPath(v), 'Nieprawidłowy plik podglądu.')
+    .optional()
+    .nullable(),
+  // Ustawienia logo na naklejce — tylko informacyjnie dla produkcji (w uwagach).
+  logoScale: z.number().min(0.5).max(1.1).optional(),
+  backgroundRemoved: z.boolean().optional(),
+  notes: z.string().max(2000).optional().nullable(),
+  captchaToken,
+})
+
+export type KreatorOrderInput = z.infer<typeof kreatorOrderSchema>

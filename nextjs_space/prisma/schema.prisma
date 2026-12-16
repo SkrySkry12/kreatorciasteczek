@@ -41,6 +41,9 @@ model Order {
   logoFileName    String
   logoIsPublic    Boolean  @default(false)
   logoContentType String?
+  // Kreator 3D: kolor tła naklejki oraz wygenerowany podgląd PNG (prywatny, w S3).
+  stickerColor     String?
+  previewCloudPath String?
   status          String   @default("NEW")
   paymentStatus   String   @default("PENDING")
   paymentMethod   String?

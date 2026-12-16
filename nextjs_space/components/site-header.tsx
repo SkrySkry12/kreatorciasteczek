@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 
 const NAV_LINKS = [
   { href: '/', label: 'Strona główna' },
+  { href: '/kreator', label: 'Kreator 3D' },
   { href: '/zamow', label: 'Zamów' },
   { href: '/faq', label: 'FAQ' },
   { href: '/kontakt', label: 'Kontakt' },

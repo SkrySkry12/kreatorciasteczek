@@ -208,6 +208,8 @@ export async function GET(request: NextRequest) {
         quantity: true,
         moldShape: true,
         moldSurcharge: true,
+        stickerColor: true,
+        previewCloudPath: true,
         totalPrice: true,
         notes: true,
         logoFileName: true,
