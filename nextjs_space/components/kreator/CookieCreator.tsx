@@ -138,10 +138,8 @@ export function CookieCreator() {
   }
 
   return (
-    <div className="pb-28 lg:pb-0">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]">
-        {/* Lewa kolumna: podgląd + konfiguracja */}
-        <div className="min-w-0 space-y-6">
+    <div className="pb-28">
+      <div className="min-w-0 space-y-6">
           {/* Podgląd */}
           <Card className="overflow-hidden border-0 shadow-[var(--shadow-md)]">
             <CardHeader className="pb-2">
@@ -155,8 +153,8 @@ export function CookieCreator() {
                 </span>
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
-              <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#f5f0e8] sm:aspect-[4/3]">
+            <CardContent className="grid gap-5 p-3 pt-0 sm:p-4 sm:pt-0 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+              <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#f5f0e8] sm:aspect-[4/3] lg:sticky lg:top-24">
                 {webgl === null ? (
                   <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                     Przygotowuję podgląd…
@@ -167,6 +165,54 @@ export function CookieCreator() {
                   <CookieViewer2D shape={shape} sticker={sticker} reason={viewerError ?? undefined} />
                 )}
               </div>
+
+              {/* Dopasowanie logo zaraz obok podglądu (telefon: zaraz pod modelem) */}
+              <div className="min-w-0 space-y-5">
+                <h3 className="flex items-center gap-2 font-display text-base font-semibold">
+                  <ImageIcon className="h-5 w-5 text-primary" />
+                  Dopasowanie logo
+                </h3>
+                <LogoUploader
+                  shape={shape}
+                  stickerColorHex={bgHex}
+                  sticker={sticker}
+                  logo={logo}
+                  onLogoChange={setLogo}
+                  placement={placement}
+                  onPlacementChange={setPlacement}
+                  uploading={uploading}
+                  onUploadingChange={setUploading}
+                />
+
+                {/* Kolor tła naklejki */}
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-1.5">
+                    <Palette className="h-4 w-4 text-primary" /> Tło naklejki
+                  </Label>
+                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kolor tła naklejki">
+                    {STICKER_COLORS.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={stickerColor === c.id}
+                        onClick={() => setStickerColor(c.id)}
+                        className={cn(
+                          'flex items-center gap-2 rounded-full border-2 py-1.5 pl-1.5 pr-3 text-xs font-medium transition-colors',
+                          stickerColor === c.id ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'
+                        )}
+                      >
+                        <span
+                          className="h-6 w-6 rounded-full border border-black/10 shadow-inner"
+                          style={{ backgroundColor: c.hex }}
+                          aria-hidden="true"
+                        />
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
@@ -175,7 +221,7 @@ export function CookieCreator() {
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 font-display text-lg">
                 <Shapes className="h-5 w-5 text-primary" />
-                1. Wybierz kształt
+                Wybierz kształt
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -183,58 +229,6 @@ export function CookieCreator() {
               <p className="mt-3 text-xs text-muted-foreground">
                 Koło jest w cenie. Kształty tematyczne wymagają dedykowanej foremki — dopłata doliczana do całego zamówienia.
               </p>
-            </CardContent>
-          </Card>
-
-          {/* Logo */}
-          <Card className="border-0 shadow-[var(--shadow-md)]">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 font-display text-lg">
-                <ImageIcon className="h-5 w-5 text-primary" />
-                2. Dodaj logo
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <LogoUploader
-                shape={shape}
-                stickerColorHex={bgHex}
-                sticker={sticker}
-                logo={logo}
-                onLogoChange={setLogo}
-                placement={placement}
-                onPlacementChange={setPlacement}
-                uploading={uploading}
-                onUploadingChange={setUploading}
-              />
-
-              {/* Kolor tła naklejki */}
-              <div className="space-y-2">
-                <Label className="flex items-center gap-1.5">
-                  <Palette className="h-4 w-4 text-primary" /> Tło naklejki
-                </Label>
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kolor tła naklejki">
-                  {STICKER_COLORS.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={stickerColor === c.id}
-                      onClick={() => setStickerColor(c.id)}
-                      className={cn(
-                        'flex items-center gap-2 rounded-full border-2 py-1.5 pl-1.5 pr-3 text-xs font-medium transition-colors',
-                        stickerColor === c.id ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'
-                      )}
-                    >
-                      <span
-                        className="h-6 w-6 rounded-full border border-black/10 shadow-inner"
-                        style={{ backgroundColor: c.hex }}
-                        aria-hidden="true"
-                      />
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </CardContent>
           </Card>
 
@@ -274,22 +268,19 @@ export function CookieCreator() {
               </Button>
             </CardContent>
           </Card>
-        </div>
-
-        {/* Prawa kolumna: wycena (sticky) */}
-        <aside className="min-w-0">
-          <CostEstimate
-            tiers={pricing.tiers}
-            quantity={quantity}
-            onQuantityChange={setQuantity}
-            shape={shape}
-            stickerLabel={stickerColorLabel(stickerColor).toLowerCase()}
-            estimate={estimate}
-            logoReady={logoReady}
-            onOrderClick={scrollToOrder}
-          />
-        </aside>
       </div>
+
+      {/* Kosztorys: przyklejony footer na dole ekranu, rozwijany kliknięciem */}
+      <CostEstimate
+        tiers={pricing.tiers}
+        quantity={quantity}
+        onQuantityChange={setQuantity}
+        shape={shape}
+        stickerLabel={stickerColorLabel(stickerColor).toLowerCase()}
+        estimate={estimate}
+        logoReady={logoReady}
+        onOrderClick={scrollToOrder}
+      />
     </div>
   )
 }

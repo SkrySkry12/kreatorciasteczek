@@ -1,3 +1,4 @@
+import type { Viewport } from 'next'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { FadeIn } from '@/components/ui/animate'
@@ -7,6 +8,16 @@ export const metadata = {
   title: 'Kreator 3D — zaprojektuj piernik z logo',
   description:
     'Wybierz kształt piernika, dodaj logo i zobacz podgląd 3D. Wycena na żywo, 12 kształtów, jadalna naklejka 6×6 cm.',
+}
+
+// Blokada przybliżania strony na telefonie tylko w kreatorze:
+// pinch ma przybliżać model 3D (touch-action: none na canvasie), a nie zoomować stronę.
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  themeColor: '#8B6914',
 }
 
 export default function KreatorPage() {

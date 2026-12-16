@@ -246,8 +246,10 @@ export default function CookieViewer3D({ shape, sticker, captureRef, onError }: 
           dpr={[1, 2]}
           camera={{ position: CAMERA_POSITION, fov: 32, near: 0.1, far: 100 }}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-          className="rounded-xl"
+          className="rounded-xl [touch-action:none]"
           onCreated={({ gl }) => {
+            // Pinch/przeciąganie obsługuje OrbitControls, przeglądarka nie zoomuje strony.
+            gl.domElement.style.touchAction = 'none'
             gl.domElement.addEventListener('webglcontextlost', (e) => {
               e.preventDefault()
               onError?.(new Error('Utracono kontekst WebGL'))
