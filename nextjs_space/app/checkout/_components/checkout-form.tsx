@@ -11,11 +11,28 @@ import { toast } from 'sonner'
 import { CreditCard, Truck, FileCheck, Package, Shapes } from 'lucide-react'
 import { TurnstileWidget } from '@/components/turnstile'
 import { moldLabel } from '@/lib/constants'
+import { generateIdempotencyKey } from '@/lib/idempotency'
 
 export function CheckoutForm() {
   const router = useRouter()
-  const { quantity, moldShape, moldSurcharge, totalPrice, logoCloudPath, logoFileName, logoContentType, notes, reset } =
-    useOrderStore()
+  const {
+    quantity,
+    moldShape,
+    moldSurcharge,
+    totalPrice,
+    logoCloudPath,
+    logoUploadToken,
+    idempotencyKey: storedIdempotencyKey,
+    logoFileName,
+    logoContentType,
+    notes,
+    reset,
+  } = useOrderStore()
+  // Klucz idempotencji pochodzi z formularza /zamow (raz na jego otwarcie);
+  // fallback generowany raz na mount checkout, gdyby store go nie miał.
+  // Przy retry wysyłki klucz się nie zmienia — serwer deduplikuje zamówienie.
+  const [fallbackIdempotencyKey] = useState(generateIdempotencyKey)
+  const idempotencyKey = storedIdempotencyKey || fallbackIdempotencyKey
   const [submitting, setSubmitting] = useState(false)
   const [captchaToken, setCaptchaToken] = useState('')
   const [form, setForm] = useState({
@@ -57,6 +74,8 @@ export function CheckoutForm() {
           captchaToken,
           totalPrice,
           logoCloudPath,
+          logoUploadToken,
+          idempotencyKey,
           logoFileName,
           logoContentType,
           notes,

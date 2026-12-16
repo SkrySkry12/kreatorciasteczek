@@ -8,6 +8,10 @@ import { sendNotificationEmail } from '@/lib/email'
 import { kreatorOrderSchema } from '@/lib/validation'
 import { escapeHtml, getClientIp, rateLimit, rateLimitResponse } from '@/lib/security'
 import { verifyCaptcha } from '@/lib/captcha'
+import { getIdempotencyKey, findOrderByIdempotencyKey, isEmailOrderLimitExceeded, isUploadOwnershipValid } from '@/lib/orderGuard'
+import { logError } from '@/lib/logger'
+import { verifyObjectMagicBytes } from '@/lib/s3'
+import crypto from 'crypto'
 import { isP24Configured, registerTransaction } from '@/lib/przelewy24'
 import { stickerColorLabel } from '@/lib/shapes'
 
@@ -15,7 +19,7 @@ function generateOrderNumber(): string {
   // Prefiks KR = zamówienie z kreatora 3D (odróżnialne w panelu od SN-).
   const prefix = 'KR'
   const timestamp = Date.now().toString(36).toUpperCase()
-  const random = Math.random().toString(36).substring(2, 6).toUpperCase()
+  const random = crypto.randomBytes(4).toString('hex').toUpperCase()
   return `${prefix}-${timestamp}-${random}`
 }
 
@@ -43,6 +47,51 @@ export async function POST(request: Request) {
       logoCloudPath, logoFileName, logoContentType, previewCloudPath,
       logoScale, backgroundRemoved, notes, captchaToken,
     } = parsed.data
+    const { logoUploadToken, previewUploadToken } = parsed.data as {
+      logoUploadToken?: string | null
+      previewUploadToken?: string | null
+    }
+
+    const idempotencyKey = getIdempotencyKey(request, raw)
+    const existing = await findOrderByIdempotencyKey(idempotencyKey)
+    if (existing) {
+      return NextResponse.json({
+        orderNumber: existing.orderNumber,
+        id: existing.id,
+        totalPrice: existing.totalPrice,
+        duplicate: true,
+      })
+    }
+    if (!isUploadOwnershipValid(logoCloudPath, logoUploadToken)) {
+      return NextResponse.json(
+        { error: 'Plik logo nie należy do tej sesji. Prześlij logo ponownie.' },
+        { status: 400 }
+      )
+    }
+    if (previewCloudPath && !isUploadOwnershipValid(previewCloudPath, previewUploadToken)) {
+      return NextResponse.json(
+        { error: 'Plik podglądu nie należy do tej sesji. Spróbuj ponownie.' },
+        { status: 400 }
+      )
+    }
+    if (!(await verifyObjectMagicBytes(logoCloudPath, ['png', 'jpeg']))) {
+      return NextResponse.json(
+        { error: 'Plik logo jest uszkodzony lub ma nieprawidłowy format. Prześlij logo ponownie.' },
+        { status: 400 }
+      )
+    }
+    if (previewCloudPath && !(await verifyObjectMagicBytes(previewCloudPath, 'png'))) {
+      return NextResponse.json(
+        { error: 'Plik podglądu jest uszkodzony. Spróbuj ponownie.' },
+        { status: 400 }
+      )
+    }
+    if (await isEmailOrderLimitExceeded(customerEmail)) {
+      return NextResponse.json(
+        { error: 'Przekroczono dzienny limit zamówień dla tego adresu email.' },
+        { status: 429 }
+      )
+    }
 
     if (!(await verifyCaptcha(captchaToken, ip))) {
       return NextResponse.json(
@@ -98,11 +147,11 @@ export async function POST(request: Request) {
         notes: fullNotes || null,
         logoCloudPath,
         logoFileName,
-        logoIsPublic: false,
         logoContentType: logoContentType || null,
         stickerColor,
         previewCloudPath: previewCloudPath || null,
         status: 'NEW',
+        idempotencyKey,
       },
     })
 
@@ -131,7 +180,7 @@ export async function POST(request: Request) {
         `,
       })
     } catch (emailErr: any) {
-      console.error('Customer email error:', emailErr)
+      logError('order:customer-email', emailErr)
     }
 
     try {
@@ -162,7 +211,7 @@ export async function POST(request: Request) {
         `,
       })
     } catch (emailErr: any) {
-      console.error('Owner email error:', emailErr)
+      logError('order:owner-email', emailErr)
     }
 
     if (isP24Configured()) {
@@ -189,12 +238,12 @@ export async function POST(request: Request) {
           redirectUrl: payment.redirectUrl,
         })
       }
-      console.error('P24 register failed:', payment.error)
+      logError('order:p24-register', payment.error)
     }
 
     return NextResponse.json({ orderNumber: order.orderNumber, id: order.id, totalPrice })
   } catch (error: any) {
-    console.error('Kreator order creation error:', error)
+    logError('kreator-order:create', error)
     return NextResponse.json({ error: 'Nie udało się utworzyć zamówienia.' }, { status: 500 })
   }
 }

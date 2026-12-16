@@ -5,10 +5,28 @@ import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { getClientIp, rateLimitCheck, rateLimitHit } from '@/lib/security'
 
+const isProduction = process.env.NODE_ENV === 'production'
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
   trustHost: true,
-  session: { strategy: 'jwt' },
+  session: {
+    strategy: 'jwt',
+    maxAge: 12 * 60 * 60, // 12 h
+    updateAge: 60 * 60, // odświeżaj token najwcześniej co 1 h
+  },
+  cookies: {
+    sessionToken: {
+      // Nazwa zgodna z domyślną konwencją Auth.js (__Secure- tylko w produkcji).
+      name: `${isProduction ? '__Secure-' : ''}authjs.session-token`,
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: isProduction,
+      },
+    },
+  },
   providers: [
     CredentialsProvider({
       name: 'credentials',
@@ -54,6 +72,29 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = (user as any)?.id
         token.role = (user as any)?.role
+        ;(token as any).roleCheckedAt = Date.now()
+        return token
+      }
+      // Rola w tokenie JWT mogłaby przetrwać jej odebranie w bazie aż do
+      // wygaśnięcia sesji — odświeżamy ją z bazy co najwyżej co 15 minut.
+      const roleCheckedAt = (token as any).roleCheckedAt as number | undefined
+      if (
+        token.id &&
+        (!roleCheckedAt || Date.now() - roleCheckedAt > 15 * 60 * 1000)
+      ) {
+        try {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: token.id as string },
+            select: { role: true },
+          })
+          // Brak użytkownika w bazie = brak roli (np. konto usunięte).
+          token.role = dbUser?.role
+          ;(token as any).roleCheckedAt = Date.now()
+        } catch (err) {
+          // Przy błędzie bazy zostawiamy dotychczasową rolę i nie aktualizujemy
+          // roleCheckedAt, żeby ponowić próbę przy kolejnym żądaniu.
+          console.error('[auth] Nie udało się odświeżyć roli z bazy:', err)
+        }
       }
       return token
     },

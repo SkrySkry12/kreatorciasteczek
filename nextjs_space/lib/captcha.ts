@@ -4,9 +4,10 @@
 //   TURNSTILE_SECRET_KEY        — klucz sekretny (tylko serwer)
 //   NEXT_PUBLIC_TURNSTILE_SITE_KEY — klucz publiczny widgetu (przeglądarka)
 //
-// Gdy TURNSTILE_SECRET_KEY nie jest ustawiony (dev / przed konfiguracją),
-// weryfikacja jest pomijana, ale logujemy ostrzeżenie — w produkcji
-// klucze MUSZĄ być ustawione, inaczej formularze nie mają ochrony przed botami.
+// Gdy TURNSTILE_SECRET_KEY nie jest ustawiony:
+//   - produkcja (NODE_ENV=production): FAIL-CLOSED — weryfikacja zwraca
+//     false, więc formularze są odrzucane do czasu ustawienia klucza,
+//   - dev: weryfikacja jest pomijana, ale logujemy ostrzeżenie.
 
 let warnedMissingSecret = false
 
@@ -20,6 +21,12 @@ export async function verifyCaptcha(
 ): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY
   if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error(
+        '[captcha] TURNSTILE_SECRET_KEY nie jest ustawiony w produkcji — weryfikacja Turnstile odrzuca zgłoszenie (fail-closed). Ustaw klucze Turnstile w zmiennych środowiskowych.'
+      )
+      return false
+    }
     if (!warnedMissingSecret) {
       warnedMissingSecret = true
       console.warn(

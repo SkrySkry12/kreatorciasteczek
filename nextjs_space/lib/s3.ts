@@ -111,3 +111,97 @@ export async function deleteFile(cloud_storage_path: string): Promise<void> {
   })
   await s3.send(command)
 }
+
+// --- Weryfikacja sygnatury pliku (magic bytes) ---
+// Rozszerzenie i Content-Type deklaruje klient, więc przy zamówieniu warto
+// sprawdzić pierwsze bajty obiektu w storage. Funkcja NIE jest jeszcze
+// podpięta w endpointach zamówień — robi to agent główny.
+
+export type MagicBytesKind = 'png' | 'jpeg' | 'pdf'
+
+// Sygnatury na początku pliku (offset 0). Uwaga: %PDF- dla plików AI
+// (nowoczesne AI to PDF) też przejdzie jako 'pdf'; EPS (%!PS) nie przejdzie
+// żadnej z tych sygnatur.
+const MAGIC_BYTES: Record<MagicBytesKind, readonly number[]> = {
+  png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  jpeg: [0xff, 0xd8, 0xff],
+  pdf: [0x25, 0x50, 0x44, 0x46, 0x2d], // "%PDF-"
+}
+
+const MAGIC_BYTES_READ_LENGTH = 8 // długość najdłuższej sygnatury (PNG)
+
+// Czyta co najwyżej `length` pierwszych bajtów body odpowiedzi S3, bez
+// ściągania całego obiektu (gdyby storage zignorował nagłówek Range).
+async function readFirstBytes(body: unknown, length: number): Promise<Uint8Array> {
+  if (!body) return new Uint8Array(0)
+
+  const stream = body as AsyncIterable<Uint8Array>
+  if (typeof stream[Symbol.asyncIterator] === 'function') {
+    const chunks: Uint8Array[] = []
+    let total = 0
+    for await (const chunk of stream) {
+      const bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk as ArrayBuffer)
+      chunks.push(bytes)
+      total += bytes.length
+      if (total >= length) break
+    }
+    const out = new Uint8Array(Math.min(total, length))
+    let offset = 0
+    for (const chunk of chunks) {
+      const slice = chunk.subarray(0, out.length - offset)
+      out.set(slice, offset)
+      offset += slice.length
+      if (offset >= out.length) break
+    }
+    return out
+  }
+
+  const withTransform = body as {
+    transformToByteArray?: () => Promise<Uint8Array>
+  }
+  if (typeof withTransform.transformToByteArray === 'function') {
+    const all = await withTransform.transformToByteArray()
+    return all.subarray(0, length)
+  }
+
+  return new Uint8Array(0)
+}
+
+/**
+ * Sprawdza, czy obiekt pod `path` zaczyna się sygnaturą oczekiwanego typu.
+ * `expectedKind` może być jednym typem albo listą dopuszczalnych typów
+ * (np. ['png', 'jpeg'] dla logo z kreatora, 'png' dla podglądu, 'pdf' dla
+ * logo PDF/AI). Pobiera tylko pierwsze bajty (Range GET).
+ *
+ * Fail-closed: zwraca false dla pustej ścieżki/listy typów, braku obiektu,
+ * za krótkiego pliku, niezgodnej sygnatury i każdego błędu S3. Nigdy nie rzuca.
+ */
+export async function verifyObjectMagicBytes(
+  path: string,
+  expectedKind: MagicBytesKind | readonly MagicBytesKind[]
+): Promise<boolean> {
+  const kinds = Array.isArray(expectedKind) ? expectedKind : [expectedKind]
+  if (!path || kinds.length === 0) return false
+
+  try {
+    const s3 = createS3Client()
+    const { bucketName } = getBucketConfig()
+    const response = await s3.send(
+      new GetObjectCommand({
+        Bucket: bucketName,
+        Key: path,
+        Range: `bytes=0-${MAGIC_BYTES_READ_LENGTH - 1}`,
+      })
+    )
+    const head = await readFirstBytes(response.Body, MAGIC_BYTES_READ_LENGTH)
+    return kinds.some((kind) => {
+      const signature = MAGIC_BYTES[kind]
+      return (
+        head.length >= signature.length &&
+        signature.every((byte, i) => head[i] === byte)
+      )
+    })
+  } catch {
+    return false
+  }
+}

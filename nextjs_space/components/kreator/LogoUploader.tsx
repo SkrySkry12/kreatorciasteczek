@@ -38,6 +38,8 @@ export interface LogoState {
   analysis: LogoAnalysis
   /** Ścieżka w S3 po udanym uploadzie oryginału. */
   cloudPath: string
+  /** Token uploadu dla cloudPath — wysyłany przy zamówieniu jako logoUploadToken. */
+  uploadToken: string
 }
 
 const MIN_RECOMMENDED_PX = 600
@@ -65,7 +67,9 @@ interface LogoUploaderProps {
   onUploadingChange: (v: boolean) => void
 }
 
-async function uploadOriginal(file: File): Promise<string> {
+async function uploadOriginal(
+  file: File
+): Promise<{ cloudPath: string; uploadToken: string }> {
   const res = await fetch('/api/kreator/upload', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -75,10 +79,14 @@ async function uploadOriginal(file: File): Promise<string> {
     const data = await res.json().catch(() => ({}))
     throw new Error(data?.error || 'Nie udało się uzyskać adresu do przesłania pliku.')
   }
-  const { uploadUrl, cloud_storage_path } = (await res.json()) as { uploadUrl: string; cloud_storage_path: string }
+  const { uploadUrl, cloud_storage_path, uploadToken } = (await res.json()) as {
+    uploadUrl: string
+    cloud_storage_path: string
+    uploadToken: string
+  }
   const put = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })
   if (!put.ok) throw new Error('Nie udało się przesłać pliku z logo.')
-  return cloud_storage_path
+  return { cloudPath: cloud_storage_path, uploadToken: uploadToken ?? '' }
 }
 
 function validateFile(file: File): string | null {
@@ -145,12 +153,13 @@ export function LogoUploader({
           useProcessed: Boolean(processed),
           analysis,
           cloudPath: '',
+          uploadToken: '',
         }
         onLogoChange(draft)
         onPlacementChange(DEFAULT_PLACEMENT)
         setProcessing(false)
-        const cloudPath = await uploadOriginal(file)
-        onLogoChange({ ...draft, cloudPath })
+        const { cloudPath, uploadToken } = await uploadOriginal(file)
+        onLogoChange({ ...draft, cloudPath, uploadToken })
         toast.success(
           processed ? 'Logo przesłane. Tło zostało usunięte automatycznie.' : 'Logo przesłane pomyślnie.'
         )

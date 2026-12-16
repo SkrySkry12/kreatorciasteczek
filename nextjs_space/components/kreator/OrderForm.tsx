@@ -13,12 +13,15 @@ import { TurnstileWidget } from '@/components/turnstile'
 import { formatPln, type Estimate } from '@/lib/pricing'
 import type { CookieShape, StickerColorId } from '@/lib/shapes'
 import { stickerColorLabel } from '@/lib/shapes'
+import { generateIdempotencyKey } from '@/lib/idempotency'
 
 export interface KreatorOrderPayload {
   quantity: number
   shape: CookieShape['id']
   stickerColor: StickerColorId
   logoCloudPath: string
+  /** Token uploadu dla logoCloudPath (z odpowiedzi /api/kreator/upload). */
+  logoUploadToken: string
   logoFileName: string
   logoContentType: string
   logoScale: number
@@ -29,8 +32,11 @@ interface OrderFormProps {
   payload: KreatorOrderPayload
   estimate: Estimate
   shape: CookieShape
-  /** Generuje PNG podglądu i przesyła go do S3; zwraca ścieżkę lub '' gdy się nie uda. */
-  uploadPreview: () => Promise<string>
+  /**
+   * Generuje PNG podglądu i przesyła go do S3; zwraca ścieżkę wraz z tokenem
+   * uploadu albo puste stringi, gdy się nie uda.
+   */
+  uploadPreview: () => Promise<{ cloudPath: string; uploadToken: string }>
 }
 
 const EMPTY_FORM = {
@@ -52,6 +58,9 @@ export function OrderForm({ payload, estimate, shape, uploadPreview }: OrderForm
   const [captchaToken, setCaptchaToken] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [consent, setConsent] = useState(false)
+  // Klucz idempotencji: generowany raz na otwarcie formularza, NIE przy
+  // retry wysyłki — serwer deduplikuje po nim zamówienie.
+  const [idempotencyKey] = useState(generateIdempotencyKey)
 
   const update = (field: keyof FormState, value: string) => setForm((prev) => ({ ...prev, [field]: value }))
 
@@ -71,7 +80,7 @@ export function OrderForm({ payload, estimate, shape, uploadPreview }: OrderForm
     }
     setSubmitting(true)
     try {
-      const previewCloudPath = await uploadPreview()
+      const preview = await uploadPreview()
       const res = await fetch('/api/kreator/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -80,8 +89,10 @@ export function OrderForm({ payload, estimate, shape, uploadPreview }: OrderForm
           companyName: form.companyName || null,
           notes: form.notes || null,
           ...payload,
-          previewCloudPath,
+          previewCloudPath: preview.cloudPath,
+          previewUploadToken: preview.uploadToken || null,
           captchaToken,
+          idempotencyKey,
         }),
       })
       const data = await res.json().catch(() => ({}))

@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs'
 import { signupSchema } from '@/lib/validation'
 import { getClientIp, rateLimit, rateLimitResponse } from '@/lib/security'
 import { verifyCaptcha } from '@/lib/captcha'
+import { logError } from '@/lib/logger'
 
 export async function POST(request: Request) {
   try {
@@ -31,24 +32,38 @@ export async function POST(request: Request) {
       )
     }
 
+    // Hashujemy przed sprawdzeniem istnienia konta, żeby czas odpowiedzi
+    // nie zdradzał, czy konto istnieje (ochrona przed enumeracją adresów).
+    const hashedPassword = await bcrypt.hash(password, 12)
+
     const existing = await prisma.user.findUnique({ where: { email } })
     if (existing) {
-      return NextResponse.json({ error: 'Konto z tym adresem email już istnieje.' }, { status: 409 })
+      // Ta sama odpowiedź co przy udanej rejestracji — nie ujawniamy,
+      // czy konto z tym adresem istnieje. Formularz spróbuje zalogować
+      // podanymi danymi i w razie niepowodzenia przekieruje na /login.
+      return NextResponse.json({ success: true })
     }
 
-    const hashedPassword = await bcrypt.hash(password, 12)
-    await prisma.user.create({
-      data: {
-        email,
-        password: hashedPassword,
-        name: name || null,
-        role: 'user',
-      },
-    })
+    try {
+      await prisma.user.create({
+        data: {
+          email,
+          password: hashedPassword,
+          name: name || null,
+          role: 'user',
+        },
+      })
+    } catch (err: any) {
+      // Wyścig dwóch rejestracji tego samego adresu — też bez enumeracji.
+      if (err?.code === 'P2002') {
+        return NextResponse.json({ success: true })
+      }
+      throw err
+    }
 
     return NextResponse.json({ success: true })
   } catch (error: any) {
-    console.error('Signup error:', error)
+    logError('api.signup', error)
     return NextResponse.json({ error: 'Wystąpił błąd serwera.' }, { status: 500 })
   }
 }

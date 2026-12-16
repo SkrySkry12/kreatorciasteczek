@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/auth'
+import { logError } from '@/lib/logger'
 
 async function isAdmin() {
   const session = await auth()
@@ -85,7 +86,7 @@ export async function GET() {
       monthly: buckets.map(({ label, revenue, count }) => ({ label, revenue, count })),
     })
   } catch (e: any) {
-    console.error('Stats error:', e)
+    logError('api.admin.stats', e)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

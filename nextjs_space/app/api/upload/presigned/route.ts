@@ -1,14 +1,16 @@
 export const dynamic = 'force-dynamic'
 
+import { logError } from '@/lib/logger'
 import { NextResponse } from 'next/server'
 import { generatePresignedUploadUrl } from '@/lib/s3'
 import { presignedSchema } from '@/lib/validation'
 import { getClientIp, rateLimit, rateLimitResponse, isAllowedUpload } from '@/lib/security'
+import { signUploadPath } from '@/lib/uploadToken'
 
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request)
-    const rl = rateLimit(`upload:${ip}`, 20, 10 * 60 * 1000)
+    const rl = rateLimit(`upload:${ip}`, 10, 10 * 60 * 1000)
     if (!rl.ok) return rateLimitResponse(rl.retryAfterSec)
 
     const body = await request.json().catch(() => null)
@@ -29,9 +31,16 @@ export async function POST(request: Request) {
     // prywatnego prefiksu uploads/ (patrz lib/s3.ts).
     const result = await generatePresignedUploadUrl(fileName, contentType, size)
 
-    return NextResponse.json(result)
+    // uploadToken wiąże ścieżkę z tym uploaderem — klient odsyła go przy
+    // zamówieniu jako logoUploadToken, endpoint zamówienia go weryfikuje.
+    // Brak sekretu w produkcji => signUploadPath rzuca => 500 bez wydania
+    // presigned URL-a (fail-closed, patrz lib/uploadToken.ts).
+    return NextResponse.json({
+      ...result,
+      uploadToken: signUploadPath(result.cloud_storage_path),
+    })
   } catch (error: any) {
-    console.error('Presigned URL error:', error)
+    logError('upload:presigned', error)
     return NextResponse.json({ error: 'Nie udało się wygenerować URL.' }, { status: 500 })
   }
 }

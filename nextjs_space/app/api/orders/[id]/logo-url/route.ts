@@ -4,6 +4,8 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/auth'
 import { getFileUrl } from '@/lib/s3'
+import { recordAudit } from '@/lib/audit'
+import { logError } from '@/lib/logger'
 
 export async function GET(
   request: Request,
@@ -21,7 +23,7 @@ export async function GET(
   try {
     const order = await prisma.order.findUnique({
       where: { id },
-      select: { logoCloudPath: true, logoIsPublic: true, logoContentType: true, previewCloudPath: true },
+      select: { logoCloudPath: true, logoContentType: true, previewCloudPath: true },
     })
 
     if (!order) {
@@ -37,12 +39,18 @@ export async function GET(
       : await getFileUrl(
           order.logoCloudPath,
           order.logoContentType || 'application/octet-stream',
-          order.logoIsPublic
+          false
         )
 
+    await recordAudit({
+      actorEmail: session.user.email ?? null,
+      action: wantPreview ? 'order.preview_download' : 'order.logo_download',
+      entity: 'Order',
+      entityId: id,
+    })
     return NextResponse.json({ url })
   } catch (error: any) {
-    console.error('Logo URL error:', error)
+    logError('order:logo-url', error)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

@@ -6,6 +6,7 @@ import { sendNotificationEmail } from '@/lib/email'
 import { contactSchema } from '@/lib/validation'
 import { escapeHtml, getClientIp, rateLimit, rateLimitResponse } from '@/lib/security'
 import { verifyCaptcha } from '@/lib/captcha'
+import { logError } from '@/lib/logger'
 
 export async function POST(request: Request) {
   try {
@@ -54,12 +55,12 @@ export async function POST(request: Request) {
         `,
       })
     } catch (emailErr: any) {
-      console.error('Contact email error:', emailErr)
+      logError('api.contact.email', emailErr)
     }
 
     return NextResponse.json({ success: true })
   } catch (error: any) {
-    console.error('Contact form error:', error)
+    logError('api.contact', error)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

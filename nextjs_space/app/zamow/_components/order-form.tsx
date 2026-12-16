@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { QUANTITY_OPTIONS, MAX_FILE_SIZE, ACCEPTED_FILE_EXTENSIONS, DEFAULT_MOLDS, type MoldShape } from '@/lib/constants'
 import { useOrderStore } from '@/store/order-store'
+import { generateIdempotencyKey } from '@/lib/idempotency'
 import { toast } from 'sonner'
 import { Upload, Package, FileCheck, AlertCircle, Shapes } from 'lucide-react'
 
@@ -29,6 +30,10 @@ export function OrderForm() {
   const [file, setFile] = useState<File | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadedPath, setUploadedPath] = useState('')
+  const [uploadedToken, setUploadedToken] = useState('')
+  // Klucz idempotencji: generowany raz na otwarcie formularza, przekazywany
+  // przez store do checkout i NIE regenerowany przy retry wysyłki zamówienia.
+  const [idempotencyKey] = useState(generateIdempotencyKey)
   const [uploadedName, setUploadedName] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -84,7 +89,11 @@ export function OrderForm() {
 
       if (!res.ok) throw new Error('Nie udało się uzyskać URL do uploadu')
 
-      const { uploadUrl, cloud_storage_path } = await res.json()
+      const { uploadUrl, cloud_storage_path, uploadToken } = (await res.json()) as {
+        uploadUrl: string
+        cloud_storage_path: string
+        uploadToken: string
+      }
 
       const uploadRes = await fetch(uploadUrl, {
         method: 'PUT',
@@ -94,7 +103,9 @@ export function OrderForm() {
 
       if (!uploadRes.ok) throw new Error('Nie udało się przesłać pliku')
 
+      // Ścieżka i jej token zawsze ustawiane razem (para z jednej odpowiedzi).
       setUploadedPath(cloud_storage_path)
+      setUploadedToken(uploadToken ?? '')
       setUploadedName(selected.name)
       toast.success('Logo przesłane pomyślnie!')
     } catch (err: any) {
@@ -119,12 +130,14 @@ export function OrderForm() {
       moldSurcharge,
       totalPrice: price,
       logoCloudPath: uploadedPath,
+      logoUploadToken: uploadedToken,
+      idempotencyKey,
       logoFileName: uploadedName,
       logoContentType: file?.type || 'application/octet-stream',
       notes,
     })
     router.push('/checkout')
-  }, [uploadedPath, quantity, moldShape, moldSurcharge, price, uploadedName, file, notes, setOrderData, router])
+  }, [uploadedPath, uploadedToken, idempotencyKey, quantity, moldShape, moldSurcharge, price, uploadedName, file, notes, setOrderData, router])
 
   return (
     <Card className="border-0 shadow-[var(--shadow-md)]">

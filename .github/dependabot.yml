@@ -1,0 +1,26 @@
+# Dependabot: cotygodniowe aktualizacje zależności aplikacji i akcji CI.
+# Łatki bezpieczeństwa Dependabot zgłasza niezależnie od tego harmonogramu
+# (wymaga włączonych Dependabot alerts w ustawieniach repozytorium).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /nextjs_space
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      # Drobne aktualizacje w jednym PR; major zostają osobno do przeglądu.
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3

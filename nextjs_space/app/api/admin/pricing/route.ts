@@ -4,20 +4,24 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/auth'
 import { MIN_QUANTITY } from '@/lib/constants'
+import { logError } from '@/lib/logger'
+import { recordAudit } from '@/lib/audit'
 
-async function isAdmin() {
+async function requireAdmin() {
   const session = await auth()
-  return !!session?.user && (session.user as any)?.role === 'admin'
+  const isAdmin = !!session?.user && (session.user as any)?.role === 'admin'
+  return { isAdmin, actorEmail: isAdmin ? session?.user?.email ?? null : null }
 }
 
 export async function GET() {
-  if (!(await isAdmin())) return NextResponse.json({ error: 'Brak dostępu' }, { status: 401 })
+  if (!(await requireAdmin()).isAdmin) return NextResponse.json({ error: 'Brak dostępu' }, { status: 401 })
   const tiers = await prisma.pricingTier.findMany({ orderBy: { quantity: 'asc' } })
   return NextResponse.json({ tiers })
 }
 
 export async function PUT(request: NextRequest) {
-  if (!(await isAdmin())) return NextResponse.json({ error: 'Brak dostępu' }, { status: 401 })
+  const { isAdmin, actorEmail } = await requireAdmin()
+  if (!isAdmin) return NextResponse.json({ error: 'Brak dostępu' }, { status: 401 })
   try {
     const body = await request.json()
     const incoming = Array.isArray(body?.tiers) ? body.tiers : []
@@ -58,9 +62,17 @@ export async function PUT(request: NextRequest) {
     }
 
     const result = await prisma.pricingTier.findMany({ orderBy: { quantity: 'asc' } })
+
+    await recordAudit({
+      actorEmail,
+      action: 'pricing.update',
+      entity: 'PricingTier',
+      details: { tiers: finalTiers },
+    })
+
     return NextResponse.json({ tiers: result })
   } catch (e: any) {
-    console.error('Pricing update error:', e)
+    logError('api.admin.pricing.update', e)
     return NextResponse.json({ error: 'Nie udało się zapisać cennika.' }, { status: 500 })
   }
 }

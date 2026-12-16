@@ -1,35 +1,44 @@
+import 'dotenv/config'
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 import { DEFAULT_PRICING, DEFAULT_SETTINGS } from '../lib/constants'
 
 const prisma = new PrismaClient()
 
-async function main() {
-  // Obowiązkowe ukryte konto testowe
-  const testPassword = await bcrypt.hash('g*HUe7yo4Q', 12)
-  await prisma.user.upsert({
-    where: { email: 'abacus-6b700ba6@example.com' },
-    update: {},
-    create: {
-      email: 'abacus-6b700ba6@example.com',
-      password: testPassword,
-      name: 'Test Admin',
-      role: 'admin',
-    },
-  })
+async function seedAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+  const password = process.env.ADMIN_PASSWORD
 
-  // Konto administratora właściciela
-  const adminPassword = await bcrypt.hash('Nadruk-2025-xK9m', 12)
+  if (!email || !password) {
+    console.warn(
+      'Seed: pomijam tworzenie konta administratora (brak ADMIN_EMAIL lub ADMIN_PASSWORD).'
+    )
+    return
+  }
+  if (password.length < 12) {
+    console.warn(
+      'Seed: pomijam tworzenie konta administratora (ADMIN_PASSWORD musi mieć co najmniej 12 znaków).'
+    )
+    return
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 12)
   await prisma.user.upsert({
-    where: { email: 'admin@slodkinadruk.pl' },
-    update: {},
+    where: { email },
+    // Istniejącemu kontu nie nadpisujemy hasła — zapewniamy tylko rolę admina.
+    update: { role: 'admin' },
     create: {
-      email: 'admin@slodkinadruk.pl',
-      password: adminPassword,
+      email,
+      password: hashedPassword,
       name: 'Administrator',
       role: 'admin',
     },
   })
+  console.log('Seed: konto administratora gotowe.')
+}
+
+async function main() {
+  await seedAdmin()
 
   // Cennik — tworzymy tylko jeśli brak (nie nadpisujemy zmian admina)
   for (let i = 0; i < DEFAULT_PRICING.length; i++) {

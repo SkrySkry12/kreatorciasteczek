@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { verifyTransaction } from '@/lib/przelewy24'
+import { logError } from '@/lib/logger'
 
 /**
  * Webhook Przelewy24 (urlStatus). P24 wywołuje ten adres po płatności.
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
     // Sprawdzamy, czy kwota się zgadza (ochrona przed manipulacją).
     const expected = Math.round(Number(order.totalPrice) * 100)
     if (amount !== expected) {
-      console.error('P24 webhook: amount mismatch', { sessionId, amount, expected })
+      logError('api.payments.p24.webhook', new Error('amount mismatch'), { amount, expected })
       return NextResponse.json({ ok: true })
     }
 
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ ok: true })
   } catch (e: any) {
-    console.error('P24 webhook error:', e)
+    logError('api.payments.p24.webhook', e)
     return NextResponse.json({ ok: true })
   }
 }

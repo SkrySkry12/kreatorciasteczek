@@ -5,24 +5,29 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/auth'
 import { getSettings, parseMolds } from '@/lib/settings'
 import { DEFAULT_SETTINGS } from '@/lib/constants'
+import { logError } from '@/lib/logger'
+import { recordAudit } from '@/lib/audit'
 
-async function isAdmin() {
+async function requireAdmin() {
   const session = await auth()
-  return !!session?.user && (session.user as any)?.role === 'admin'
+  const isAdmin = !!session?.user && (session.user as any)?.role === 'admin'
+  return { isAdmin, actorEmail: isAdmin ? session?.user?.email ?? null : null }
 }
 
 export async function GET() {
-  if (!(await isAdmin())) return NextResponse.json({ error: 'Brak dostępu' }, { status: 401 })
+  if (!(await requireAdmin()).isAdmin) return NextResponse.json({ error: 'Brak dostępu' }, { status: 401 })
   const settings = await getSettings()
   return NextResponse.json({ settings })
 }
 
 export async function PUT(request: NextRequest) {
-  if (!(await isAdmin())) return NextResponse.json({ error: 'Brak dostępu' }, { status: 401 })
+  const { isAdmin, actorEmail } = await requireAdmin()
+  if (!isAdmin) return NextResponse.json({ error: 'Brak dostępu' }, { status: 401 })
   try {
     const body = await request.json()
     const incoming = (body?.settings ?? {}) as Record<string, unknown>
     const allowed = Object.keys(DEFAULT_SETTINGS)
+    const changedKeys: string[] = []
 
     for (const key of allowed) {
       if (!(key in incoming)) continue
@@ -35,12 +40,24 @@ export async function PUT(request: NextRequest) {
         update: { value },
         create: { key, value },
       })
+      changedKeys.push(key)
+    }
+
+    // Audyt: tylko nazwy zmienionych kluczy, bez wartości (mogą zawierać
+    // dane firmy i adresy e-mail).
+    if (changedKeys.length > 0) {
+      await recordAudit({
+        actorEmail,
+        action: 'settings.update',
+        entity: 'Setting',
+        details: { changedKeys },
+      })
     }
 
     const settings = await getSettings()
     return NextResponse.json({ settings })
   } catch (e: any) {
-    console.error('Settings update error:', e)
+    logError('api.admin.settings.update', e)
     return NextResponse.json({ error: 'Nie udało się zapisać ustawień.' }, { status: 500 })
   }
 }

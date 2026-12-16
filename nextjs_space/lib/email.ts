@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer'
+import { logError, logWarn } from '@/lib/logger'
 
 type SendArgs = {
   notificationId: string
@@ -46,15 +47,16 @@ export async function sendNotificationEmail({
       })
       return { success: true }
     } catch (error) {
-      console.error('SMTP send failed:', error)
+      logError('email.smtp', error)
       return { success: false }
     }
   }
 
   // 2) Fallback — API powiadomie platformy Abacus (dziaa tylko na platformie Abacus).
   if (!process.env.ABACUSAI_API_KEY) {
-    console.warn(
-      'Brak konfiguracji SMTP oraz ABACUSAI_API_KEY — e-mail nie zosta wysany.'
+    logWarn(
+      'email',
+      'Brak konfiguracji SMTP oraz ABACUSAI_API_KEY — e-mail nie został wysłany.'
     )
     return { success: false, skipped: true }
   }
@@ -88,11 +90,16 @@ export async function sendNotificationEmail({
     })
     const result = await response.json()
     if (result?.sender_fallback) {
-      console.warn('Email sender fallback:', result?.sender_fallback_reason)
+      logWarn('email.abacus', 'sender fallback', {
+        reason:
+          typeof result?.sender_fallback_reason === 'string'
+            ? result.sender_fallback_reason
+            : undefined,
+      })
     }
     return result
   } catch (error) {
-    console.error('Failed to send notification email:', error)
+    logError('email.abacus', error)
     return { success: false }
   }
 }

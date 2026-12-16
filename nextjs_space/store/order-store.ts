@@ -8,6 +8,10 @@ interface OrderData {
   moldSurcharge: number
   totalPrice: number
   logoCloudPath: string
+  /** Token uploadu dla logoCloudPath — wysyłany przy zamówieniu jako logoUploadToken. */
+  logoUploadToken: string
+  /** Klucz idempotencji z formularza /zamow — ten sam przy retry w checkout. */
+  idempotencyKey: string
   logoFileName: string
   logoContentType: string
   notes: string
@@ -24,6 +28,8 @@ const initialState: OrderData = {
   moldSurcharge: 0,
   totalPrice: 149,
   logoCloudPath: '',
+  logoUploadToken: '',
+  idempotencyKey: '',
   logoFileName: '',
   logoContentType: '',
   notes: '',

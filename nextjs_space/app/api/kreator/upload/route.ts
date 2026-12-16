@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 
+import { logError } from '@/lib/logger'
 import { NextResponse } from 'next/server'
 import { generatePresignedUploadUrl } from '@/lib/s3'
 import { kreatorUploadSchema } from '@/lib/validation'
@@ -9,6 +10,7 @@ import {
   rateLimit,
   rateLimitResponse,
 } from '@/lib/security'
+import { signUploadPath } from '@/lib/uploadToken'
 
 // Presigned URL do uploadu z kreatora 3D.
 //  - kind=logo:    PNG/JPG, max 10 MB (logo klienta — oryginał),
@@ -18,7 +20,7 @@ import {
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request)
-    const rl = rateLimit(`kreator-upload:${ip}`, 30, 10 * 60 * 1000)
+    const rl = rateLimit(`kreator-upload:${ip}`, 15, 10 * 60 * 1000)
     if (!rl.ok) return rateLimitResponse(rl.retryAfterSec)
 
     const body = await request.json().catch(() => null)
@@ -45,9 +47,16 @@ export async function POST(request: Request) {
 
     const prefixedName = kind === 'preview' ? `podglad-${fileName}` : fileName
     const result = await generatePresignedUploadUrl(prefixedName, contentType, size)
-    return NextResponse.json(result)
+    // uploadToken wiąże ścieżkę z tym uploaderem — klient odsyła go przy
+    // zamówieniu jako logoUploadToken (kind=logo) albo previewUploadToken
+    // (kind=preview); endpoint zamówienia go weryfikuje. Brak sekretu
+    // w produkcji => signUploadPath rzuca => 500 bez presigned URL-a.
+    return NextResponse.json({
+      ...result,
+      uploadToken: signUploadPath(result.cloud_storage_path),
+    })
   } catch (error: any) {
-    console.error('Kreator presigned URL error:', error)
+    logError('kreator-upload:presigned', error)
     return NextResponse.json({ error: 'Nie udało się wygenerować URL.' }, { status: 500 })
   }
 }

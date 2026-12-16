@@ -1,10 +1,25 @@
 import { z } from 'zod'
 import { MOLD_SHAPE_IDS } from '@/lib/constants'
 import { isValidLogoCloudPath, MAX_UPLOAD_SIZE } from '@/lib/security'
+import { IDEMPOTENCY_KEY_PATTERN } from '@/lib/idempotency'
 
 // Token Cloudflare Turnstile (opcjonalny w schemacie — wymagany dopiero,
 // gdy serwer ma ustawiony TURNSTILE_SECRET_KEY; patrz lib/captcha.ts).
 const captchaToken = z.string().max(2048).optional().nullable()
+
+// Token uploadu z odpowiedzi endpointu presigned (lib/uploadToken.ts).
+// W schemacie opcjonalny — wymuszenie weryfikacji (verifyUploadToken dla
+// logoCloudPath/previewCloudPath) robią endpointy zamówień.
+const uploadToken = z.string().max(512).optional().nullable()
+
+// Klucz idempotencji generowany przez formularz raz na jego otwarcie
+// (lib/idempotency.ts). Opcjonalny w schemacie — obsługę deduplikacji
+// (pole w body albo nagłówek Idempotency-Key) robią endpointy zamówień.
+const idempotencyKey = z
+  .string()
+  .regex(IDEMPOTENCY_KEY_PATTERN, 'Nieprawidłowy klucz idempotencji.')
+  .optional()
+  .nullable()
 
 export const signupSchema = z.object({
   email: z.string().email('Nieprawidłowy adres email.').max(200),
@@ -41,8 +56,10 @@ export const orderSchema = z.object({
     .refine(isValidLogoCloudPath, 'Nieprawidłowy plik logo. Prześlij logo ponownie.'),
   logoFileName: z.string().min(1).max(200),
   logoContentType: z.string().max(200).optional().nullable(),
+  logoUploadToken: uploadToken,
   notes: z.string().max(2000).optional().nullable(),
   captchaToken,
+  idempotencyKey,
 })
 
 export const presignedSchema = z.object({
@@ -105,11 +122,14 @@ export const kreatorOrderSchema = z.object({
     .refine((v) => v === '' || isValidLogoCloudPath(v), 'Nieprawidłowy plik podglądu.')
     .optional()
     .nullable(),
+  logoUploadToken: uploadToken,
+  previewUploadToken: uploadToken,
   // Ustawienia logo na naklejce — tylko informacyjnie dla produkcji (w uwagach).
   logoScale: z.number().min(0.5).max(1.1).optional(),
   backgroundRemoved: z.boolean().optional(),
   notes: z.string().max(2000).optional().nullable(),
   captchaToken,
+  idempotencyKey,
 })
 
 export type KreatorOrderInput = z.infer<typeof kreatorOrderSchema>

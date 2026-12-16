@@ -51,7 +51,9 @@ function detectWebGL(): boolean {
   }
 }
 
-async function uploadPreviewBlob(blob: Blob): Promise<string> {
+async function uploadPreviewBlob(
+  blob: Blob
+): Promise<{ cloudPath: string; uploadToken: string }> {
   const fileName = `piernik-${Date.now()}.png`
   const res = await fetch('/api/kreator/upload', {
     method: 'POST',
@@ -59,10 +61,14 @@ async function uploadPreviewBlob(blob: Blob): Promise<string> {
     body: JSON.stringify({ kind: 'preview', fileName, contentType: 'image/png', size: blob.size }),
   })
   if (!res.ok) throw new Error('Nie udało się przygotować podglądu.')
-  const { uploadUrl, cloud_storage_path } = (await res.json()) as { uploadUrl: string; cloud_storage_path: string }
+  const { uploadUrl, cloud_storage_path, uploadToken } = (await res.json()) as {
+    uploadUrl: string
+    cloud_storage_path: string
+    uploadToken: string
+  }
   const put = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: blob })
   if (!put.ok) throw new Error('Nie udało się przesłać podglądu.')
-  return cloud_storage_path
+  return { cloudPath: cloud_storage_path, uploadToken: uploadToken ?? '' }
 }
 
 export function CookieCreator() {
@@ -116,19 +122,22 @@ export function CookieCreator() {
   const use3D = webgl === true && !viewerError
 
   // PNG podglądu: zrzut z 3D (jeśli dostępny), inaczej render 2D.
-  const uploadPreview = useCallback(async (): Promise<string> => {
-    try {
-      let blob: Blob | null = null
-      if (use3D && captureRef.current) blob = await captureRef.current()
-      if (!blob && sticker) blob = await renderPreviewBlob(shape, sticker)
-      if (!blob) return ''
-      return await uploadPreviewBlob(blob)
-    } catch (err) {
-      // Podgląd jest pomocniczy — brak PNG nie blokuje zamówienia.
-      console.error('[kreator] nie udało się zapisać podglądu:', err)
-      return ''
-    }
-  }, [use3D, sticker, shape])
+  const uploadPreview = useCallback(
+    async (): Promise<{ cloudPath: string; uploadToken: string }> => {
+      try {
+        let blob: Blob | null = null
+        if (use3D && captureRef.current) blob = await captureRef.current()
+        if (!blob && sticker) blob = await renderPreviewBlob(shape, sticker)
+        if (!blob) return { cloudPath: '', uploadToken: '' }
+        return await uploadPreviewBlob(blob)
+      } catch (err) {
+        // Podgląd jest pomocniczy — brak PNG nie blokuje zamówienia.
+        console.error('[kreator] nie udało się zapisać podglądu:', err)
+        return { cloudPath: '', uploadToken: '' }
+      }
+    },
+    [use3D, sticker, shape]
+  )
 
   const scrollToOrder = () => {
     setShowOrder(true)
@@ -243,6 +252,7 @@ export function CookieCreator() {
                 shape: shapeId,
                 stickerColor,
                 logoCloudPath: logo.cloudPath,
+                logoUploadToken: logo.uploadToken,
                 logoFileName: logo.fileName,
                 logoContentType: logo.contentType,
                 logoScale: placement.scale,

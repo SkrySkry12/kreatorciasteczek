@@ -1,7 +1,7 @@
 generator client {
     provider = "prisma-client-js"
     binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
-    output = "/home/ubuntu/pierniki_sklep/nextjs_space/node_modules/.prisma/client"
+    output = "../node_modules/.prisma/client"
 }
 
 datasource db {
@@ -39,7 +39,6 @@ model Order {
   notes           String?
   logoCloudPath   String
   logoFileName    String
-  logoIsPublic    Boolean  @default(false)
   logoContentType String?
   // Kreator 3D: kolor tła naklejki oraz wygenerowany podgląd PNG (prywatny, w S3).
   stickerColor     String?
@@ -49,6 +48,9 @@ model Order {
   paymentMethod   String?
   p24Token        String?
   p24OrderId      Int?
+  // Klucz idempotencji z formularza — chroni przed podwójnym zamówieniem
+  // przy podwójnym kliknięciu / retry sieci (unikalny, opcjonalny).
+  idempotencyKey  String?  @unique
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -117,4 +119,19 @@ model Setting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+// Dziennik działań admina (zmiany statusów, ustawień, cennika).
+// details: tylko bezpieczne metadane — bez haseł, tokenów i danych klientów.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorEmail String?
+  action     String
+  entity     String
+  entityId   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
 }

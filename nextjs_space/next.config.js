@@ -20,8 +20,10 @@ const nextConfig = {
     // Nagłówki bezpieczeństwa (produkcja). CSP dopuszcza: własną domenę,
     // widget Turnstile (challenges.cloudflare.com) i przekierowanie
     // formularza płatności Przelewy24. UWAGA: CSP wymaga przetestowania
-    // na środowisku testowym (develop) przed produkcją — Next wstrzykuje
-    // inline scripty, stąd 'unsafe-inline' w script-src.
+    // na środowisku testowym (develop) przed produkcją. 'unsafe-inline'
+    // i 'unsafe-eval' w script-src ZOSTAJĄ świadomie: Next wstrzykuje
+    // inline scripty i bez nonce-based CSP ich usunięcie zepsułoby stronę;
+    // zaostrzenie wymagałoby osobnego wdrożenia CSP z nonce w middleware.
     const csp = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
@@ -43,23 +45,16 @@ const nextConfig = {
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(self)' },
         ],
       },
     ];
   },
-  // Next 16 BLOCKS unlisted origins on /_next/* and /__nextjs* in dev — including the /_next/hmr
-  // WEBSOCKET upgrade, and Turbopack gates client module wiring on that socket, so a blocked origin
-  // means the page renders but never hydrates, with no console error (the block writes a raw
-  // non-HTTP reply onto the upgrade socket). Every conversation sharing this project directory —
-  // the root and each of its forks — previews from its OWN subdomain against this one config, so
-  // each of their hosts is named here; listing only the current one leaves the others hydrating
-  // never. Plus 127.0.0.1 because Next's built-in default covers `localhost` but not the IP, and
-  // the platform's browser checks on the pod browse via 127.0.0.1. Enumerated hosts, never a
-  // wildcard: every conversation previews under the same parent domain and serves content its own
-  // author controls, so `**.<domain>` would let any UNRELATED app's preview reach this dev server.
-  allowedDevOrigins: ['127.0.0.1', '7965650ee.na119.preview.abacusai.app'],
+  // Next 16 blokuje w dev nieujęte originy na /_next/* (m.in. websocket HMR),
+  // a domyślnie dopuszcza tylko `localhost` — stąd jawne 127.0.0.1.
+  allowedDevOrigins: ['127.0.0.1'],
 };
 
 const fs = require('fs');
