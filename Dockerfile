@@ -13,7 +13,7 @@ COPY nextjs_space/.yarnrc.yml ./.yarnrc.yml
 # Lockfile jest w formacie Yarn Berry (v4) — Yarn 1 z obrazu go nie obsłuży.
 # Zamrożone wersje zależności — build nie pobierze innych wersji niż w lockfile.
 RUN corepack enable && corepack prepare yarn@4.9.2 --activate \
- && sed -i '/globalFolder/d; /nmMode/d' .yarnrc.yml \
+ && sed -i '/globalFolder/d; /nmMode/d; /npmMinimalAgeGate/d' .yarnrc.yml \
  && yarn install --immutable
 
 # ---------- 2. Budowanie ----------
@@ -22,7 +22,7 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl
 COPY --from=deps /app/node_modules ./node_modules
 COPY nextjs_space/ ./
-RUN corepack enable && corepack prepare yarn@4.9.2 --activate && sed -i '/globalFolder/d; /nmMode/d' .yarnrc.yml
+RUN corepack enable && corepack prepare yarn@4.9.2 --activate && sed -i '/globalFolder/d; /nmMode/d; /npmMinimalAgeGate/d' .yarnrc.yml
 ENV NEXT_TELEMETRY_DISABLED=1
 # Ustaw ścieżkę wyjściową klienta Prisma na względną oraz docelowe platformy dla Alpine (musl).
 RUN sed -i 's#output = "/home/ubuntu/pierniki_sklep/nextjs_space/node_modules/.prisma/client"#output = "../node_modules/.prisma/client"#' prisma/schema.prisma \
