@@ -101,6 +101,8 @@ export function AdminDashboard() {
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [search, setSearch] = useState('')
+  const [sortNewest, setSortNewest] = useState(true)
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null)
@@ -216,8 +218,32 @@ export function AdminDashboard() {
   }
 
   const statusBadge = (status: string) => {
-    const variant = status === 'NEW' ? 'default' : status === 'IN_PROGRESS' ? 'secondary' : 'outline'
-    return <Badge variant={variant}>{ORDER_STATUSES[status] ?? status}</Badge>
+    const cls = status === 'NEW'
+      ? 'bg-amber-100 text-amber-900 border-amber-300'
+      : status === 'IN_PROGRESS'
+        ? 'bg-blue-100 text-blue-900 border-blue-300'
+        : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+    return <Badge variant="outline" className={cls}>{ORDER_STATUSES[status] ?? status}</Badge>
+  }
+
+  const visibleOrders = orders
+    .filter((o) => {
+      const q = search.trim().toLowerCase()
+      if (!q) return true
+      return [o.orderNumber, o.customerName, o.customerEmail, o.companyName ?? '', o.city]
+        .some((v) => v.toLowerCase().includes(q))
+    })
+    .sort((a, b) => sortNewest
+      ? +new Date(b.createdAt) - +new Date(a.createdAt)
+      : +new Date(a.createdAt) - +new Date(b.createdAt))
+
+  const exportCsv = () => {
+    const head = ['Nr','Klient','Firma','Email','Telefon','Miasto','Ilosc','Foremka','Kwota zl','Status','Data']
+    const rows = visibleOrders.map((o) => [o.orderNumber,o.customerName,o.companyName??'',o.customerEmail,o.customerPhone,o.city,o.quantity,moldLabel(o.moldShape),o.totalPrice,ORDER_STATUSES[o.status]??o.status,new Date(o.createdAt).toLocaleDateString('pl-PL')])
+    const csv = '\ufeff' + [head,...rows].map((r)=>r.map((c)=>`"${String(c).replaceAll('"','""')}"`).join(';')).join('\n')
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+    a.download='zamowienia-ciachokreator.csv'; a.click(); URL.revokeObjectURL(a.href)
   }
 
   const openDetail = async (order: Order) => {
@@ -345,8 +371,8 @@ export function AdminDashboard() {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold tracking-tight">Panel administratora</h1>
           <p className="text-sm text-muted-foreground">Zamówienia, statystyki, cennik i ustawienia sklepu</p>
         </div>
@@ -356,7 +382,7 @@ export function AdminDashboard() {
       </div>
 
       <Tabs defaultValue="stats" className="mt-6">
-        <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:grid-cols-3 lg:grid-cols-6">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 p-1 sm:w-auto">
           <TabsTrigger value="stats"><BarChart3 className="mr-1.5 h-4 w-4" />Statystyki</TabsTrigger>
           <TabsTrigger value="orders"><Package className="mr-1.5 h-4 w-4" />Zamówienia</TabsTrigger>
           <TabsTrigger value="pricing"><Tag className="mr-1.5 h-4 w-4" />Cennik</TabsTrigger>
@@ -426,7 +452,7 @@ export function AdminDashboard() {
                   ) : (
                     <div className="divide-y">
                       {stats.recent.map((o) => (
-                        <div key={o.id} className="flex items-center justify-between py-2.5">
+                        <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                           <div>
                             <span className="font-mono text-xs text-muted-foreground">{o.orderNumber}</span>
                             <div className="text-sm font-medium">{o.customerName}</div>
@@ -450,12 +476,15 @@ export function AdminDashboard() {
         {/* === ZAMÓWIENIA === */}
         <TabsContent value="orders" className="mt-6">
           <Card className="border-0 shadow-[var(--shadow-md)]">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="flex items-center gap-2 font-display">
                 <Package className="h-5 w-5 text-primary" />
-                Zamówienia ({orders?.length ?? 0})
+                Zamówienia ({visibleOrders.length})
               </CardTitle>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Szukaj: klient, nr, miasto…" className="w-full sm:w-56" />
+                <Button variant="outline" size="sm" onClick={()=>setSortNewest(!sortNewest)}>{sortNewest?'Najnowsze':'Najstarsze'}</Button>
+                <Button variant="outline" size="sm" onClick={exportCsv}><Download className="mr-1.5 h-4 w-4" />CSV</Button>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -469,9 +498,15 @@ export function AdminDashboard() {
               </div>
             </CardHeader>
             <CardContent>
+              <div className="mb-4 flex flex-wrap gap-2">
+                <button onClick={()=>setStatusFilter('ALL')} className={`rounded-full border px-3 py-1 text-xs font-medium ${statusFilter==='ALL'?'bg-primary text-primary-foreground':'bg-background'}`}>Wszystkie</button>
+                {Object.entries(ORDER_STATUSES).map(([k,l])=>(
+                  <button key={k} onClick={()=>setStatusFilter(k)} className={`rounded-full border px-3 py-1 text-xs font-medium ${statusFilter===k?'bg-primary text-primary-foreground':'bg-background'}`}>{l}: {stats?.statusCounts?.[k] ?? 0}</button>
+                ))}
+              </div>
               {loading ? (
                 <div className="flex justify-center py-8"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
-              ) : (orders?.length ?? 0) === 0 ? (
+              ) : visibleOrders.length === 0 ? (
                 <p className="py-8 text-center text-muted-foreground">Brak zamówień</p>
               ) : (
                 <div className="overflow-x-auto">
@@ -489,12 +524,12 @@ export function AdminDashboard() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {(orders ?? []).map((order: Order) => (
+                      {visibleOrders.map((order: Order) => (
                         <TableRow key={order?.id}>
                           <TableCell className="font-mono text-xs">{order?.orderNumber}</TableCell>
                           <TableCell>
-                            <div className="font-medium">{order?.customerName}</div>
-                            <div className="text-xs text-muted-foreground">{order?.companyName || order?.customerEmail}</div>
+                            <div className="max-w-[180px] truncate font-medium">{order?.customerName}</div>
+                            <div className="max-w-[180px] truncate text-xs text-muted-foreground">{order?.companyName || order?.customerEmail}</div>
                           </TableCell>
                           <TableCell>{order?.quantity} szt.</TableCell>
                           <TableCell>
@@ -503,7 +538,12 @@ export function AdminDashboard() {
                             </Badge>
                           </TableCell>
                           <TableCell className="font-semibold">{order?.totalPrice} zł</TableCell>
-                          <TableCell>{statusBadge(order?.status ?? 'NEW')}</TableCell>
+                          <TableCell>
+                            <Select value={order.status} onValueChange={(v)=>updateStatus(order.id,v)}>
+                              <SelectTrigger className="h-8 w-[130px]"><SelectValue /></SelectTrigger>
+                              <SelectContent>{Object.entries(ORDER_STATUSES).map(([k,l])=>(<SelectItem key={k} value={k}>{l}</SelectItem>))}</SelectContent>
+                            </Select>
+                          </TableCell>
                           <TableCell className="text-sm"><SafeDate date={order?.createdAt} options={{ dateStyle: 'short' }} /></TableCell>
                           <TableCell>
                             <div className="flex gap-1">
@@ -524,7 +564,7 @@ export function AdminDashboard() {
         {/* === CENNIK === */}
         <TabsContent value="pricing" className="mt-6">
           <Card className="border-0 shadow-[var(--shadow-md)]">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 font-display"><Tag className="h-5 w-5 text-primary" />Cennik</CardTitle>
               <Button onClick={savePricing} disabled={savingPricing} size="sm">
                 <Save className="mr-2 h-4 w-4" />{savingPricing ? 'Zapisywanie…' : 'Zapisz cennik'}
@@ -568,7 +608,7 @@ export function AdminDashboard() {
         {/* === USTAWIENIA === */}
         <TabsContent value="settings" className="mt-6">
           <Card className="border-0 shadow-[var(--shadow-md)]">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 font-display"><SettingsIcon className="h-5 w-5 text-primary" />Ustawienia</CardTitle>
               <Button onClick={saveSettings} disabled={savingSettings} size="sm">
                 <Save className="mr-2 h-4 w-4" />{savingSettings ? 'Zapisywanie…' : 'Zapisz ustawienia'}
@@ -608,7 +648,7 @@ export function AdminDashboard() {
         {/* === FOREMKI === */}
         <TabsContent value="molds" className="mt-6">
           <Card className="border-0 shadow-[var(--shadow-md)]">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 font-display"><Shapes className="h-5 w-5 text-primary" />Foremki tematyczne</CardTitle>
               <Button onClick={saveMolds} disabled={savingMolds} size="sm">
                 <Save className="mr-2 h-4 w-4" />{savingMolds ? 'Zapisywanie…' : 'Zapisz foremki'}
@@ -706,7 +746,7 @@ export function AdminDashboard() {
 
       {/* Order detail dialog */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display">Zamówienie {selectedOrder?.orderNumber}</DialogTitle>
           </DialogHeader>
@@ -749,7 +789,7 @@ export function AdminDashboard() {
 
               <div className="border-t pt-4">
                 <label className="text-sm font-medium">Zmień status:</label>
-                <div className="mt-2 flex gap-2">
+                <div className="mt-2 flex flex-wrap gap-2">
                   {Object.entries(ORDER_STATUSES).map(([key, label]) => (
                     <Button
                       key={key}
