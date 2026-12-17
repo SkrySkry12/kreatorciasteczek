@@ -99,7 +99,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   nip: '[NIP — uzupełnij]',
   regon: '',
   legalAddress: '[Adres siedziby — uzupełnij]',
-  contactEmail: 'kontakt@ciachokreator.pl',
+  contactEmail: 'support@ciachokreator.pl',
   contactPhone: '+48 123 456 789',
   ownerOrderEmail: 'skryskry12@gmail.com',
   deliveryTime: '5–7 dni roboczych',
