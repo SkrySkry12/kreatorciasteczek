@@ -26,7 +26,7 @@ RUN corepack enable && corepack prepare yarn@4.9.2 --activate && sed -i '/global
 ENV NEXT_TELEMETRY_DISABLED=1
 # Ustaw ścieżkę wyjściową klienta Prisma na względną oraz docelowe platformy dla Alpine (musl).
 RUN sed -i 's#output = "/home/ubuntu/pierniki_sklep/nextjs_space/node_modules/.prisma/client"#output = "../node_modules/.prisma/client"#' prisma/schema.prisma \
- && sed -i 's#binaryTargets = \[.*\]#binaryTargets = ["native", "linux-musl-x64-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x"]#' prisma/schema.prisma \
+ && sed -i 's#binaryTargets = \[.*\]#binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x"]#' prisma/schema.prisma \
  && yarn prisma generate \
  && yarn build
 
