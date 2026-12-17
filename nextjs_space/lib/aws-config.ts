@@ -17,6 +17,9 @@ export function createS3Client() {
 
   return new S3Client({
     region,
+    // Bez domyślnych checksumów SDK — presigned PUT z przeglądarki do
+    // SeaweedFS/MinIO kończył się BadDigest.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
     ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
     ...(accessKeyId && secretAccessKey
       ? { credentials: { accessKeyId, secretAccessKey } }
