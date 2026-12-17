@@ -180,7 +180,9 @@ export async function verifyObjectMagicBytes(
   path: string,
   expectedKind: MagicBytesKind | readonly MagicBytesKind[]
 ): Promise<boolean> {
-  const kinds = Array.isArray(expectedKind) ? expectedKind : [expectedKind]
+  const kinds: readonly MagicBytesKind[] = Array.isArray(expectedKind)
+    ? expectedKind
+    : [expectedKind]
   if (!path || kinds.length === 0) return false
 
   try {
