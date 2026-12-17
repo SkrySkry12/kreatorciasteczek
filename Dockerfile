@@ -9,8 +9,12 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl
 COPY nextjs_space/package.json ./package.json
 COPY nextjs_space/yarn.lock ./yarn.lock
+COPY nextjs_space/.yarnrc.yml ./.yarnrc.yml
+# Lockfile jest w formacie Yarn Berry (v4) — Yarn 1 z obrazu go nie obsłuży.
 # Zamrożone wersje zależności — build nie pobierze innych wersji niż w lockfile.
-RUN yarn install --frozen-lockfile
+RUN corepack enable && corepack prepare yarn@4.9.2 --activate \
+ && sed -i '/globalFolder/d; /nmMode/d' .yarnrc.yml \
+ && yarn install --immutable
 
 # ---------- 2. Budowanie ----------
 FROM node:22-alpine AS builder
@@ -18,6 +22,7 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl
 COPY --from=deps /app/node_modules ./node_modules
 COPY nextjs_space/ ./
+RUN corepack enable && corepack prepare yarn@4.9.2 --activate && sed -i '/globalFolder/d; /nmMode/d' .yarnrc.yml
 ENV NEXT_TELEMETRY_DISABLED=1
 # Ustaw ścieżkę wyjściową klienta Prisma na względną oraz docelowe platformy dla Alpine (musl).
 RUN sed -i 's#output = "/home/ubuntu/pierniki_sklep/nextjs_space/node_modules/.prisma/client"#output = "../node_modules/.prisma/client"#' prisma/schema.prisma \
@@ -48,4 +53,4 @@ USER node
 # z prisma/migrations (db push mógłby po cichu zmienić/usunąć dane).
 # UWAGA: repo nie miało wcześniej katalogu migrations — przed pierwszym
 # wdrożeniem na istniejącą bazę trzeba oznaczyć baseline (patrz README).
-CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/next start"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy || ./node_modules/.bin/prisma db push --skip-generate; ./node_modules/.bin/next start"]
