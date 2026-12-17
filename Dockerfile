@@ -28,7 +28,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN sed -i 's#output = "/home/ubuntu/pierniki_sklep/nextjs_space/node_modules/.prisma/client"#output = "../node_modules/.prisma/client"#' prisma/schema.prisma \
  && sed -i 's#binaryTargets = \[.*\]#binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x"]#' prisma/schema.prisma \
  && yarn prisma generate \
- && yarn build
+ && yarn build \
+ && rm -rf .next/cache node_modules/.cache
 
 # ---------- 3. Uruchomienie ----------
 FROM node:22-alpine AS runner
