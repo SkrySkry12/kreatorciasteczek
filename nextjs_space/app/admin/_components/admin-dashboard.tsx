@@ -240,7 +240,7 @@ export function AdminDashboard() {
   const exportCsv = () => {
     const head = ['Nr','Klient','Firma','Email','Telefon','Miasto','Ilosc','Foremka','Kwota zl','Status','Data']
     const rows = visibleOrders.map((o) => [o.orderNumber,o.customerName,o.companyName??'',o.customerEmail,o.customerPhone,o.city,o.quantity,moldLabel(o.moldShape),o.totalPrice,ORDER_STATUSES[o.status]??o.status,new Date(o.createdAt).toLocaleDateString('pl-PL')])
-    const csv = '\ufeff' + [head,...rows].map((r)=>r.map((c)=>`"${String(c).replaceAll('"','""')}"`).join(';')).join('\n')
+    const csv = '\ufeff' + [head,...rows].map((r)=>r.map((c)=>`"${String(c).split('"').join('""')}"`).join(';')).join('\n')
     const a=document.createElement('a')
     a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
     a.download='zamowienia-ciachokreator.csv'; a.click(); URL.revokeObjectURL(a.href)
